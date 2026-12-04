@@ -432,41 +432,34 @@ def filter_by_duration(df, duration):
   return temp_df[temp_df["Timestamp"] >= cutoff].copy()
 
 
-def compute_diy_daily_rain(df_diy):
-  """Returns (today_rain_in, cumulative_rain_series) for a cumulative Rain column.
+def add_daily_cumulative_rain(df, is_cumulative_counter=False):
+  """Computes running daily rainfall total (inches) per calendar day."""
+  if df.empty or "Timestamp" not in df.columns:
+    return df.copy()
 
-  Handles both normal midnight resets and mid-day board reboots without
-  summing raw rows together.
-  """
-  if df_diy.empty:
-    return 0.0, pd.Series(dtype=float)
-
-  rain_col = find_col(
-      df_diy, ["Rain", "Rain (in)", "Precipitation", "Daily Rain"]
-  )
+  out = df.sort_values("Timestamp").copy()
+  rain_col = find_col(out, ["Rain", "Rainfall", "Precipitation", "Rain (in)"])
   if not rain_col:
-    return 0.0, pd.Series(0.0, index=df_diy.index)
+    return out
 
-  rain_vals = pd.to_numeric(df_diy[rain_col], errors="coerce").ffill().fillna(0.0)
+  rain_vals = (
+      pd.to_numeric(
+          out[rain_col].astype(str).str.replace(r"[^\d.-]", "", regex=True),
+          errors="coerce",
+      )
+      .fillna(0.0)
+      .clip(lower=0.0)
+  )
 
-  # Positive increments capture actual bucket tips (+0.011 in) while ignoring
-  # downward resets (midnight 00:00 or mid-day board reboots).
-  deltas = rain_vals.diff().fillna(rain_vals.iloc[0]).clip(lower=0.0)
+  day_key = out["Timestamp"].dt.date
 
-  # Today's cumulative total (for rows matching the latest date in df_diy)
-  ts_col = find_col(df_diy, ["Timestamp", "Date/Time", "Time"])
-  if ts_col:
-    ts = pd.to_datetime(df_diy[ts_col], errors="coerce")
-    latest_date = ts.dt.date.dropna().iloc[-1]
-    today_mask = ts.dt.date == latest_date
-    today_rain = round(float(deltas[today_mask].sum()), 3)
-    # Reconstruct continuous daily cumulative curve per calendar day
-    cum_curve = deltas.groupby(ts.dt.date).cumsum().round(3)
+  if is_cumulative_counter:
+    day_start_val = rain_vals.groupby(day_key).transform("first")
+    out["Daily Rain"] = (rain_vals - day_start_val).clip(lower=0.0).round(3)
   else:
-    today_rain = round(float(rain_vals.iloc[-1]), 3)
-    cum_curve = rain_vals.round(3)
+    out["Daily Rain"] = rain_vals.groupby(day_key).cumsum().round(3)
 
-  return today_rain, cum_curve
+  return out
 
 
 def extract_station_metrics(df):

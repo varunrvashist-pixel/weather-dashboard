@@ -1079,246 +1079,505 @@ st.markdown(
 
 # ---------------- RENDER SELECTED DASHBOARD ----------------
 @st.fragment(run_every="180s")
-def render_station_charts(
-    df,
-    tab_name,
-    include_wind=False,
-    include_rain=True,
-    custom_press_range=None,
-):
-  if df.empty:
-    st.info("No logged data available in this timeframe.")
-    return
+def render_dashboard(selected_page):
 
-  plot_df = df.copy()
-  day_x_range = None
-  tick_format = "%b %d, %-I:%M %p"
-
-  if tab_name == "daily" and not plot_df.empty:
-    day_start = plot_df["Timestamp"].max().normalize()
-    day_end = day_start + pd.Timedelta(days=1) - pd.Timedelta(seconds=1)
-    day_x_range = [day_start, day_end]
-    tick_format = "%-I:%M %p"
-
-  temp_col = find_col(plot_df, ["Temperature", "Temp", "Temp (F)", "temp_f"])
-  hum_col = find_col(plot_df, ["Humidity (%)", "Humidity", "Relative Humidity"])
-  wind_col = find_col(
-      plot_df, ["Wind Speed (mph)", "Wind Speed", "Wind", "wind_mph"]
-  )
-  rain_col = find_col(
-      plot_df, ["Daily Rain", "Rain", "Rainfall", "Precipitation"]
-  )
-  press_col = find_col(
-      plot_df, ["Pressure", "Pressure (hPa)", "Barometric Pressure"]
-  )
-  vis_col = find_col(plot_df, ["Visibility", "visib"])
-  fog_col = find_col(plot_df, ["Fog Index", "Fog"])
-
-  chart_config = {"responsive": True, "displayModeBar": False}
-
-  if temp_col:
-    plot_df[temp_col] = pd.to_numeric(
-        plot_df[temp_col]
-        .astype(str)
-        .str.replace("°F", "", regex=False)
-        .str.strip(),
-        errors="coerce",
+  if selected_page == "DIY_BME280":
+    st.markdown(
+        "<h2 style='margin-bottom:0.2rem;'>🌦️ DIY Weather Command Center</h2>",
+        unsafe_allow_html=True,
     )
-    clean_temp = plot_df.dropna(subset=[temp_col, "Timestamp"]).sort_values(
-        "Timestamp"
-    )
-    if not clean_temp.empty:
-      st.plotly_chart(
-          render_styled_chart(
-              clean_temp,
-              temp_col,
-              "Temperature Trend",
-              "#f97316",
-              "rgba(249, 115, 22, 0.08)",
-              tick_format,
-              day_x_range,
-          ),
-          use_container_width=True,
-          config=chart_config,
+    st.caption("Real-Time Microclimate Monitoring & Fog Prediction via BME280")
+
+    df_diy = compute_diy_fog_index(load_sheet_data(DIY_SHEET_ID))
+
+    with st.container(border=True):
+      m_diy = extract_station_metrics(df_diy)
+      status_tag = get_live_badge(m_diy["raw_ts"]) if m_diy else "⚪ OFFLINE"
+
+      st.markdown(
+          "<div style='display:flex; justify-content:space-between;"
+          " align-items:center;'><b>🛠️ Current Conditions"
+          f" (BME280)</b>{status_tag}</div>",
+          unsafe_allow_html=True,
       )
 
-  if hum_col:
-    plot_df[hum_col] = pd.to_numeric(
-        plot_df[hum_col]
-        .astype(str)
-        .str.replace("%", "", regex=False)
-        .str.strip(),
-        errors="coerce",
-    )
-    clean_hum = plot_df.dropna(subset=[hum_col, "Timestamp"]).sort_values(
-        "Timestamp"
-    )
-    if not clean_hum.empty:
-      st.plotly_chart(
-          render_styled_chart(
-              clean_hum,
-              hum_col,
-              "Relative Humidity Trend",
-              "#3b82f6",
-              "rgba(59, 130, 246, 0.08)",
-              tick_format,
-              day_x_range,
-          ),
-          use_container_width=True,
-          config=chart_config,
-      )
-
-  if include_wind and wind_col:
-    plot_df[wind_col] = pd.to_numeric(
-        plot_df[wind_col]
-        .astype(str)
-        .str.replace("mph", "", regex=False)
-        .str.strip(),
-        errors="coerce",
-    )
-    clean_wind = plot_df.dropna(subset=[wind_col, "Timestamp"]).sort_values(
-        "Timestamp"
-    )
-    if not clean_wind.empty:
-      st.plotly_chart(
-          render_styled_chart(
-              clean_wind,
-              wind_col,
-              "Wind Speed Trend",
-              "#06b6d4",
-              "rgba(6, 182, 212, 0.08)",
-              tick_format,
-              day_x_range,
-          ),
-          use_container_width=True,
-          config=chart_config,
-      )
-
-  if include_rain and rain_col:
-    plot_df[rain_col] = pd.to_numeric(
-        plot_df[rain_col]
-        .astype(str)
-        .str.replace("in", "", regex=False)
-        .str.strip(),
-        errors="coerce",
-    )
-    clean_rain = plot_df.dropna(subset=[rain_col, "Timestamp"]).sort_values(
-        "Timestamp"
-    )
-    if not clean_rain.empty:
-      st.plotly_chart(
-          render_styled_chart(
-              clean_rain,
-              rain_col,
-              "Daily Cumulative Rainfall (in)",
-              "#60a5fa",
-              "rgba(96, 165, 250, 0.08)",
-              tick_format,
-              day_x_range,
-          ),
-          use_container_width=True,
-          config=chart_config,
-      )
-
-  if press_col:
-    plot_df[press_col] = pd.to_numeric(
-        plot_df[press_col]
-        .astype(str)
-        .str.replace("hPa", "", regex=False)
-        .str.strip(),
-        errors="coerce",
-    )
-    clean_press = plot_df.dropna(subset=[press_col, "Timestamp"]).sort_values(
-        "Timestamp"
-    )
-    if not clean_press.empty:
-      if custom_press_range:
-        press_y_range = custom_press_range
+      if m_diy:
+        m1, m2, m3, m4, m5 = st.columns(5)
+        m1.metric("Temperature", m_diy["temp_str"])
+        m2.metric("Humidity", m_diy["hum_str"])
+        m3.metric("Wind Speed", m_diy["wind_str"])
+        m4.metric("Rain (Today)", m_diy["rain_str"])
+        m5.metric(
+            "Fog Index",
+            f"{m_diy['fog_val']:.2f}" if m_diy["fog_val"] is not None else "N/A",
+        )
+        fog_desc = classify_fog_label(m_diy["fog_val"])
+        st.caption(
+            f"Latest observation: {m_diy['time_str']} • Fog Status:"
+            f" **{fog_desc}**"
+        )
       else:
-        p_min = float(clean_press[press_col].min())
-        p_max = float(clean_press[press_col].max())
-        press_y_range = [round(p_min - 5.0, 1), round(p_max + 5.0, 1)]
+        st.warning("No live data available for DIY Station.")
 
-      st.plotly_chart(
-          render_styled_chart(
-              clean_press,
-              press_col,
-              "Barometric Pressure Trend",
-              "#a855f7",
-              "rgba(168, 85, 247, 0.08)",
-              tick_format,
-              day_x_range,
-              y_range=press_y_range,
-          ),
-          use_container_width=True,
-          config=chart_config,
-      )
+    if not df_diy.empty:
+      with st.container(border=True):
+        fc_header_l, fc_header_r = st.columns([2, 1])
+        with fc_header_l:
+          st.markdown(
+              "<span style='font-weight:700; font-size:1.05rem;'>🔮 Historical"
+              " Pattern Forecast</span>",
+              unsafe_allow_html=True,
+          )
+        with fc_header_r:
+          forecast_horizon_str = st.radio(
+              "Forecast Horizon",
+              ["+1 hr", "+3 hrs", "+5 hrs", "+24 hrs"],
+              index=1,
+              horizontal=True,
+              label_visibility="collapsed",
+              key="fc_picker",
+          )
 
-  if vis_col:
-    plot_df[vis_col] = pd.to_numeric(plot_df[vis_col], errors="coerce")
-    clean_vis = plot_df.dropna(subset=[vis_col, "Timestamp"]).sort_values(
-        "Timestamp"
+        horizon_map = {"+1 hr": 1, "+3 hrs": 3, "+5 hrs": 5, "+24 hrs": 24}
+        forecast, err = analog_forecast(
+            df_diy, hours_ahead=horizon_map.get(forecast_horizon_str, 3)
+        )
+
+        if forecast:
+          st.markdown(
+              "<div style='display:flex; justify-content:space-between;"
+              " align-items:center; margin-bottom:0.75rem;'><span"
+              " style='color:#8b949e; font-size:0.85rem;'>BME280 Pattern"
+              f" Projection ({forecast_horizon_str})</span>"
+              f" {get_fog_badge(forecast['fog_risk'])}</div>",
+              unsafe_allow_html=True,
+          )
+          fc1, fc2, fc3, fc4 = st.columns(4)
+          fc1.metric(
+              "Projected Temp",
+              f"{forecast['pred_temp']}°F",
+              delta=f"{forecast['delta_temp']:+}°F",
+          )
+          fc2.metric("Fog Propensity", forecast["fog_risk"])
+          fc3.metric("Projected Wind", forecast["pred_wind"])
+          fc4.metric("Projected Rain", f"{forecast['pred_rain']} in")
+          st.caption(
+              "Calculated via BME280 historical analogs"
+              f" ({forecast_horizon_str} ahead). Closest pattern matched:"
+              f" **{forecast['closest_date']}**."
+          )
+        elif err:
+          st.caption(f"Forecast model info: {err}")
+
+    timeframe = st.radio(
+        "Select Timeframe",
+        ["Daily", "Weekly", "Monthly", "All Time"],
+        horizontal=True,
+        label_visibility="collapsed",
+        key="diy_tf",
     )
-    if not clean_vis.empty:
-      st.plotly_chart(
-          render_styled_chart(
-              clean_vis,
-              vis_col,
-              "Visibility Trend (Miles)",
-              "#10b981",
-              "rgba(16, 185, 129, 0.08)",
-              tick_format,
-              day_x_range,
-              y_range=[-0.5, 10.5],
-          ),
-          use_container_width=True,
-          config=chart_config,
+    render_station_charts(
+        filter_by_duration(df_diy, timeframe.lower()),
+        timeframe.lower(),
+        include_wind=True,
+        include_rain=True,
+        custom_press_range=[985.0, 1005.0],
+    )
+
+  elif selected_page == "TEMPEST":
+    st.markdown(
+        "<h2 style='margin-bottom:0.2rem;'>⚡ Tempest Weather Station</h2>",
+        unsafe_allow_html=True,
+    )
+    st.caption("Real-Time Telemetry via WeatherFlow Tempest")
+
+    df_tempest = add_daily_cumulative_rain(load_sheet_data(TEMPEST_SHEET_ID))
+
+    with st.container(border=True):
+      m_tempest = extract_station_metrics(df_tempest)
+      status_tag = (
+          get_live_badge(m_tempest["raw_ts"]) if m_tempest else "⚪ OFFLINE"
+      )
+      st.markdown(
+          "<div style='display:flex; justify-content:space-between;"
+          f" align-items:center;'><b>⚡ Current Conditions</b>{status_tag}</div>",
+          unsafe_allow_html=True,
+      )
+      if m_tempest:
+        m1, m2, m3, m4, m5 = st.columns(5)
+        m1.metric("Temperature", m_tempest["temp_str"])
+        m2.metric("Wind Speed", m_tempest["wind_str"])
+        m3.metric("Humidity", m_tempest["hum_str"])
+        m4.metric("Pressure", m_tempest["press_str"])
+        m5.metric("Rain (Today)", m_tempest["rain_str"])
+        st.caption(f"Latest observation: {m_tempest['time_str']}")
+      else:
+        st.warning("No live data available for Tempest.")
+
+    timeframe = st.radio(
+        "Select Timeframe",
+        ["Daily", "Weekly", "Monthly", "All Time"],
+        horizontal=True,
+        label_visibility="collapsed",
+        key="tempest_tf",
+    )
+    render_station_charts(
+        filter_by_duration(df_tempest, timeframe.lower()),
+        timeframe.lower(),
+        include_wind=True,
+        include_rain=True,
+    )
+
+  elif selected_page == "LACROSSE":
+    st.markdown(
+        "<h2 style='margin-bottom:0.2rem;'>🏡 La Crosse Weather Station</h2>",
+        unsafe_allow_html=True,
+    )
+    st.caption("Local Ambient Telemetry via La Crosse Sensors")
+
+    df_lacrosse = load_sheet_data(LACROSSE_SHEET_ID)
+
+    with st.container(border=True):
+      m_lacrosse = extract_station_metrics(df_lacrosse)
+      status_tag = (
+          get_live_badge(m_lacrosse["raw_ts"]) if m_lacrosse else "⚪ OFFLINE"
+      )
+      st.markdown(
+          "<div style='display:flex; justify-content:space-between;"
+          f" align-items:center;'><b>🏡 Current Conditions</b>{status_tag}</div>",
+          unsafe_allow_html=True,
+      )
+      if m_lacrosse:
+        m1, m2, m3 = st.columns(3)
+        m1.metric("Temperature", m_lacrosse["temp_str"])
+        m2.metric("Wind Speed", m_lacrosse["wind_str"])
+        m3.metric("Humidity", m_lacrosse["hum_str"])
+        st.caption(f"Latest observation: {m_lacrosse['time_str']}")
+      else:
+        st.warning("No live data available for La Crosse.")
+
+    timeframe = st.radio(
+        "Select Timeframe",
+        ["Daily", "Weekly", "Monthly", "All Time"],
+        horizontal=True,
+        label_visibility="collapsed",
+        key="lacrosse_tf",
+    )
+    render_station_charts(
+        filter_by_duration(df_lacrosse, timeframe.lower()),
+        timeframe.lower(),
+        include_wind=True,
+    )
+
+  elif selected_page == "METAR":
+    st.markdown(
+        "<h2 style='margin-bottom:0.2rem;'>✈️ Aviation METAR Feed (KSQL)</h2>",
+        unsafe_allow_html=True,
+    )
+    st.caption(
+        "Historical San Carlos Airport Log & Visibility-Based Fog Tracking"
+    )
+
+    df_metar = load_sheet_data(METAR_SHEET_ID)
+    live_banner = fetch_live_metar_banner("KSQL")
+
+    with st.container(border=True):
+      m_metar = extract_station_metrics(df_metar)
+      status_tag = (
+          get_live_badge(m_metar["raw_ts"], max_live_mins=65)
+          if m_metar
+          else "⚪ OFFLINE"
       )
 
-  if fog_col:
-    plot_df[fog_col] = pd.to_numeric(plot_df[fog_col], errors="coerce")
-    clean_fog = plot_df.dropna(subset=[fog_col, "Timestamp"]).sort_values(
-        "Timestamp"
+      fog_val = m_metar["fog_val"] if m_metar else None
+      if fog_val is not None:
+        fog_risk = (
+            "High"
+            if fog_val >= 0.7
+            else ("Moderate" if fog_val >= 0.3 else "Low")
+        )
+      else:
+        fog_risk = "N/A"
+
+      cat_badge = ""
+      if live_banner and live_banner.get("flt_cat"):
+        flt_cat = live_banner["flt_cat"]
+        cat_color = (
+            "#3fb950"
+            if flt_cat == "VFR"
+            else ("#d29922" if flt_cat == "MVFR" else "#f85149")
+        )
+        cat_badge = (
+            "<span style='background:rgba(240,246,252,0.08);"
+            f" color:{cat_color}; border:1px solid {cat_color}; padding:2px"
+            " 10px; border-radius:12px; font-size:0.75rem; font-weight:700;"
+            f" margin-left:6px;'>{flt_cat}</span>"
+        )
+
+      st.markdown(
+          "<div style='display:flex; justify-content:space-between;"
+          " align-items:center;'><b>🛫 KSQL Surface"
+          f" Report</b><div>{get_fog_badge(fog_risk)} {cat_badge}"
+          f" {status_tag}</div></div>",
+          unsafe_allow_html=True,
+      )
+
+      if m_metar:
+        m1, m2, m3, m4, m5 = st.columns(5)
+        m1.metric("Temperature", m_metar["temp_str"])
+        m2.metric("Humidity", m_metar["hum_str"])
+        m3.metric("Wind Speed", m_metar["wind_str"])
+        m4.metric("Pressure", m_metar["press_str"])
+        m5.metric("Visibility", m_metar["vis_str"])
+
+        if live_banner and live_banner.get("raw_ob"):
+          st.markdown(
+              "<div style='margin-top:0.8rem; padding:0.65rem;"
+              " background:rgba(13,17,23,0.8); border-radius:8px;"
+              " font-family:monospace; font-size:0.85rem;"
+              f" color:#79c0ff;'>{live_banner['raw_ob']}</div>",
+              unsafe_allow_html=True,
+          )
+        cond_text = (
+            f" • Conditions: **{m_metar['cond_str']}**"
+            if m_metar.get("cond_str")
+            else ""
+        )
+        st.caption(
+            f"Latest logged observation: {m_metar['time_str']} • Normalized Fog"
+            f" Index: {fog_val if fog_val is not None else 'N/A'}{cond_text}"
+        )
+      else:
+        st.warning("No logged data available in the METAR Google Sheet yet.")
+
+    timeframe = st.radio(
+        "Select Timeframe",
+        ["Daily", "Weekly", "Monthly", "All Time"],
+        horizontal=True,
+        label_visibility="collapsed",
+        key="metar_tf",
     )
-    if not clean_fog.empty:
-      clean_fog["Fog_Label"] = clean_fog[fog_col].apply(classify_fog_label)
-      show_markers = len(clean_fog) <= 15
-      fig_fog = px.line(
-          clean_fog,
-          x="Timestamp",
-          y=fog_col,
-          title="Normalized Fog Index (0 = Clear, 1 = Dense Fog)",
-          markers=show_markers,
-          custom_data=["Fog_Label"],
+    render_station_charts(
+        filter_by_duration(df_metar, timeframe.lower()),
+        timeframe.lower(),
+        include_wind=True,
+        include_rain=False,
+        custom_press_range=[1005.0, 1030.0],
+    )
+
+  else:
+    # ---------------- STATION COMPARISON PAGE ----------------
+    comp_header_l, comp_header_r = st.columns([2, 1])
+    with comp_header_l:
+      st.markdown(
+          "<h2 style='margin-bottom:0.2rem;'>📊 Station Comparison</h2>",
+          unsafe_allow_html=True,
       )
-      fig_fog.update_traces(
-          line=dict(color="#f43f5e", width=2.5),
-          marker=dict(size=7, color="#f43f5e"),
-          fill="tozeroy",
-          fillcolor="rgba(244, 63, 94, 0.08)",
-          hovertemplate="%{x|%b %d, %-I:%M %p}<br><b>%{customdata[0]}</b><extra></extra>",
+      st.caption(
+          "Compare Every Shared Metric Between DIY BME280 & Selected Station"
       )
-      layout_fog = dict(
-          paper_bgcolor="rgba(0,0,0,0)",
-          plot_bgcolor="rgba(0,0,0,0)",
-          font=dict(color="#8b949e", family="-apple-system, sans-serif"),
-          hovermode="x unified",
-          margin=dict(l=10, r=10, t=35, b=10),
-          xaxis=dict(
-              showgrid=False,
-              tickformat=tick_format,
-              color="#8b949e",
-              linecolor="rgba(240,246,252,0.1)",
-          ),
-          yaxis=dict(
-              showgrid=True,
-              gridcolor="rgba(240,246,252,0.06)",
-              color="#8b949e",
-              zeroline=False,
-              range=[-0.05, 1.05],
-          ),
+    with comp_header_r:
+      comp_station_choice = st.radio(
+          "Compare With",
+          ["Tempest", "METAR (KSQL)"],
+          index=0,
+          horizontal=True,
+          label_visibility="collapsed",
+          key="comp_station_picker",
       )
-      if day_x_range:
-        layout_fog["xaxis_range"] = day_x_range
-      fig_fog.update_layout(**layout_fog)
-      st.plotly_chart(fig_fog, use_container_width=True, config=chart_config)
+
+    df_diy = load_sheet_data(DIY_SHEET_ID)
+    df_tempest = add_daily_cumulative_rain(load_sheet_data(TEMPEST_SHEET_ID))
+    df_metar = load_sheet_data(METAR_SHEET_ID)
+
+    # Normalize both DIY BME280 and METAR onto the same 0.0 - 1.0 Fog Index scale
+    df_diy_norm, df_metar_norm = normalize_fog_signals(df_diy, df_metar)
+
+    if comp_station_choice == "Tempest":
+      target_df = df_tempest
+      with st.container(border=True):
+        m_tempest = extract_station_metrics(df_tempest)
+        status_tag = (
+            get_live_badge(m_tempest["raw_ts"]) if m_tempest else "⚪ OFFLINE"
+        )
+        st.markdown(
+            "<div style='display:flex; justify-content:space-between;"
+            f" align-items:center;'><b>⚡ Tempest Station</b>{status_tag}</div>",
+            unsafe_allow_html=True,
+        )
+        if m_tempest:
+          m1, m2, m3, m4, m5 = st.columns(5)
+          m1.metric("Temperature", m_tempest["temp_str"])
+          m2.metric("Wind Speed", m_tempest["wind_str"])
+          m3.metric("Humidity", m_tempest["hum_str"])
+          m4.metric("Pressure", m_tempest["press_str"])
+          m5.metric("Rain (Today)", m_tempest["rain_str"])
+          st.caption(f"Latest observation: {m_tempest['time_str']}")
+        else:
+          st.warning("No live data available for Tempest.")
+
+    else:
+      target_df = df_metar_norm
+      with st.container(border=True):
+        m_metar = extract_station_metrics(df_metar_norm)
+        status_tag = (
+            get_live_badge(m_metar["raw_ts"], max_live_mins=65)
+            if m_metar
+            else "⚪ OFFLINE"
+        )
+        st.markdown(
+            "<div style='display:flex; justify-content:space-between;"
+            f" align-items:center;'><b>🛫 KSQL METAR Station</b>{status_tag}</div>",
+            unsafe_allow_html=True,
+        )
+        if m_metar:
+          m1, m2, m3, m4 = st.columns(4)
+          m1.metric("Temperature", m_metar["temp_str"])
+          m2.metric("Humidity", m_metar["hum_str"])
+          m3.metric("Visibility", m_metar["vis_str"])
+          m4.metric(
+              "Fog Index",
+              f"{m_metar['fog_val']:.2f}"
+              if m_metar["fog_val"] is not None
+              else "N/A",
+          )
+          st.caption(f"Latest observation: {m_metar['time_str']}")
+        else:
+          st.warning("No live data available for KSQL METAR.")
+
+    st.markdown("<br>", unsafe_allow_html=True)
+    timeframe = st.radio(
+        "Select Timeframe",
+        ["Daily", "Weekly", "Monthly", "All Time"],
+        horizontal=True,
+        label_visibility="collapsed",
+        key="comp_tf",
+    )
+    duration_key = timeframe.lower()
+
+    df_dict_all = {
+        comp_station_choice: filter_by_duration(target_df, duration_key),
+        "DIY BME280": filter_by_duration(df_diy_norm, duration_key),
+    }
+
+    day_x_range = None
+    tick_format = "%b %d, %-I:%M %p"
+    if duration_key == "daily":
+      max_times = [
+          df["Timestamp"].max()
+          for df in df_dict_all.values()
+          if not df.empty and "Timestamp" in df.columns
+      ]
+      if max_times:
+        latest_ts = max(max_times)
+        day_start = latest_ts.normalize()
+        day_end = day_start + pd.Timedelta(days=1) - pd.Timedelta(seconds=1)
+        day_x_range = [day_start, day_end]
+        tick_format = "%-I:%M %p"
+
+    chart_config = {"responsive": True, "displayModeBar": False}
+
+    # Unique ordered registry of every metric DIY BME280 can share with the selected station
+    shared_metrics = [
+        {
+            "key": "temp",
+            "cols": [
+                "Temperature",
+                "Temp",
+                "Temp (F)",
+                "temp_f",
+                "Outdoor Temp",
+                "Air Temp",
+            ],
+            "title": "Temperature Trend",
+            "suffix": "°F",
+            "y_range": None,
+        },
+        {
+            "key": "hum",
+            "cols": [
+                "Humidity (%)",
+                "Humidity",
+                "Relative Humidity",
+                "hum",
+                "Outdoor Humidity",
+            ],
+            "title": "Relative Humidity Trend",
+            "suffix": "%",
+            "y_range": None,
+        },
+        {
+            "key": "press",
+            "cols": [
+                "Pressure",
+                "Pressure (hPa)",
+                "Barometric Pressure",
+                "press",
+            ],
+            "title": "Barometric Pressure Trend",
+            "suffix": "hPa",
+            "y_range": None,
+        },
+        {
+            "key": "wind",
+            "cols": [
+                "Wind Speed (mph)",
+                "Wind Speed",
+                "Wind",
+                "wind_mph",
+                "Wind_Speed",
+            ],
+            "title": "Wind Speed Trend",
+            "suffix": "mph",
+            "y_range": None,
+        },
+        {
+            "key": "rain",
+            "cols": [
+                "Daily Rain",
+                "Rain",
+                "Rainfall",
+                "Precipitation",
+                "Rain (in)",
+            ],
+            "title": "Daily Cumulative Rainfall",
+            "suffix": "in",
+            "y_range": None,
+        },
+        {
+            "key": "fog",
+            "cols": ["Fog Index"],
+            "title": "Normalized Fog Index (0 = Clear, 1 = Dense Fog)",
+            "suffix": "",
+            "y_range": [-0.05, 1.05],
+        },
+    ]
+
+    plotted_keys = set()
+    charts_rendered = 0
+
+    for metric in shared_metrics:
+      if metric["key"] in plotted_keys:
+        continue
+      fig = render_combined_chart(
+          df_dict_all,
+          metric["cols"],
+          metric["title"],
+          metric["suffix"],
+          tick_format,
+          day_x_range,
+          y_range=metric["y_range"],
+      )
+      if fig is not None:
+        st.plotly_chart(fig, use_container_width=True, config=chart_config)
+        plotted_keys.add(metric["key"])
+        charts_rendered += 1
+
+    if charts_rendered == 0:
+      st.info(
+          f"No overlapping data available between DIY BME280 and"
+          f" {comp_station_choice} in the {timeframe} timeframe."
+      )
+
+
+render_dashboard(st.session_state.current_page)

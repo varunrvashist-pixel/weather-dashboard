@@ -183,12 +183,9 @@ def compute_diy_fog_index(df_diy, prox_span=120.0):
     dew_f = ((237.7 * alpha) / (17.27 - alpha)) * 9.0 / 5.0 + 32.0
     spread_f = (tf - dew_f).clip(lower=0.0)
 
-    # Activates once RH >= 82% and dew-point spread <= 4.5°F, scaling up to 1.00 at saturation
     spread_factor = ((4.5 - spread_f) / 4.5).clip(0.0, 1.0)
     rh_factor = ((rh - 82.0) / 17.0).clip(0.0, 1.0)
-    thermo_score = (
-        (spread_factor**0.75) * (rh_factor**0.85)
-    ).fillna(0.0)
+    thermo_score = ((spread_factor**0.75) * (rh_factor**0.85)).fillna(0.0)
 
   diy_out["Fog Index"] = thermo_score.clip(0.0, 1.0).round(2)
   return diy_out
@@ -1091,10 +1088,7 @@ def render_dashboard(selected_page):
     )
     st.caption("Real-Time Microclimate Monitoring & Fog Prediction via BME280")
 
-    df_diy_raw = load_sheet_data(DIY_SHEET_ID)
-    df_diy = add_daily_cumulative_rain(
-        compute_diy_fog_index(df_diy_raw), is_cumulative_counter=False
-    )
+    df_diy = compute_diy_fog_index(load_sheet_data(DIY_SHEET_ID))
 
     with st.container(border=True):
       m_diy = extract_station_metrics(df_diy)
@@ -1392,7 +1386,7 @@ def render_dashboard(selected_page):
           key="comp_station_picker",
       )
 
-    df_diy = add_daily_cumulative_rain(load_sheet_data(DIY_SHEET_ID))
+    df_diy = load_sheet_data(DIY_SHEET_ID)
     df_tempest = add_daily_cumulative_rain(load_sheet_data(TEMPEST_SHEET_ID))
     df_metar = load_sheet_data(METAR_SHEET_ID)
 

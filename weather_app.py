@@ -1181,7 +1181,6 @@ def render_dashboard(selected_page):
         timeframe.lower(),
         include_wind=True,
         include_rain=True,
-        custom_press_range=[985.0, 1005.0],
     )
 
   elif selected_page == "TEMPEST":
@@ -1362,7 +1361,6 @@ def render_dashboard(selected_page):
         timeframe.lower(),
         include_wind=True,
         include_rain=False,
-        custom_press_range=[1005.0, 1030.0],
     )
 
   else:
@@ -1460,6 +1458,26 @@ def render_dashboard(selected_page):
         "DIY BME280": filter_by_duration(df_diy_norm, duration_key),
     }
 
+    # Auto-zoom pressure y-axis to [min - 5, max + 5] hPa across both stations in the active window
+    press_vals = []
+    for st_df in df_dict_all.values():
+      p_col = find_col(
+          st_df, ["Pressure", "Pressure (hPa)", "Barometric Pressure", "press"]
+      )
+      if p_col and not st_df.empty:
+        nums = pd.to_numeric(
+            st_df[p_col].astype(str).str.replace(r"[^\d.-]", "", regex=True),
+            errors="coerce",
+        ).dropna()
+        if not nums.empty:
+          press_vals.extend([float(nums.min()), float(nums.max())])
+
+    comp_press_range = (
+        [round(min(press_vals) - 5.0, 1), round(max(press_vals) + 5.0, 1)]
+        if press_vals
+        else None
+    )
+
     day_x_range = None
     tick_format = "%b %d, %-I:%M %p"
     if duration_key == "daily":
@@ -1516,7 +1534,7 @@ def render_dashboard(selected_page):
             ],
             "title": "Barometric Pressure Trend",
             "suffix": "hPa",
-            "y_range": None,
+            "y_range": comp_press_range,
         },
         {
             "key": "wind",

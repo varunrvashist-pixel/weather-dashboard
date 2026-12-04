@@ -318,6 +318,83 @@ def find_col(df, options):
   return None
 
 
+def clean_sensor_outliers(df):
+  """Replaces impossible hardware readings and single-cycle I2C spikes with NaN so charts skip them."""
+  if df.empty:
+    return df
+
+  out = df.copy()
+
+  rules = [
+      (
+          [
+              "Temperature",
+              "Temp",
+              "Temp (F)",
+              "temp_f",
+              "Outdoor Temp",
+              "Air Temp",
+          ],
+          -30.0,
+          135.0,
+          8.0,
+      ),
+      (
+          [
+              "Humidity (%)",
+              "Humidity",
+              "Relative Humidity",
+              "hum",
+              "Outdoor Humidity",
+          ],
+          5.0,
+          101.0,
+          15.0,
+      ),
+      (
+          ["Pressure", "Pressure (hPa)", "Barometric Pressure", "press"],
+          875.0,
+          1120.0,
+          4.0,
+      ),
+      (
+          [
+              "Wind Speed (mph)",
+              "Wind Speed",
+              "Wind",
+              "wind_mph",
+              "Wind_Speed",
+          ],
+          0.0,
+          150.0,
+          35.0,
+      ),
+      (["Rain", "Rainfall", "Precipitation", "Rain (in)"], 0.0, 50.0, None),
+  ]
+
+  for candidates, low_bound, high_bound, max_jump in rules:
+    col = find_col(out, candidates)
+    if not col:
+      continue
+
+    vals = pd.to_numeric(
+        out[col].astype(str).str.replace(r"[^\d.-]", "", regex=True),
+        errors="coerce",
+    )
+
+    # Mask out-of-range hardware glitches
+    vals = vals.where((vals >= low_bound) & (vals <= high_bound), np.nan)
+
+    # Mask single-cycle spikes that deviate sharply from the surrounding 15-point median
+    if max_jump is not None and len(vals.dropna()) >= 5:
+      rolling_med = vals.rolling(window=15, center=True, min_periods=3).median()
+      vals = vals.where((vals - rolling_med).abs() <= max_jump, np.nan)
+
+    out[col] = vals
+
+  return out
+
+
 @st.cache_data(ttl=180)
 def load_sheet_data(sheet_id):
   if not sheet_id:
@@ -335,8 +412,8 @@ def load_sheet_data(sheet_id):
     )
     if time_col:
       df["Timestamp"] = pd.to_datetime(df[time_col], errors="coerce")
-      df = df.dropna(subset=["Timestamp"])
-      return df.sort_values("Timestamp")
+      df = df.dropna(subset=["Timestamp"]).sort_values("Timestamp")
+      return clean_sensor_outliers(df)
     else:
       return pd.DataFrame()
   except Exception as e:
@@ -426,65 +503,72 @@ def add_daily_cumulative_rain(df, is_cumulative_counter=False):
 
 
 def extract_station_metrics(df):
-  """Extracts core current metrics without falling back to wrong columns."""
+  """Extracts latest valid current metrics while skipping NaN outlier cells."""
   if df.empty:
     return None
 
   latest = df.iloc[-1]
 
-  t_col = find_col(
-      df,
-      [
-          "Temperature",
-          "Temp",
-          "Temp (F)",
-          "temp_f",
-          "Outdoor Temp",
-          "Air Temp",
-          "air_temperature",
-      ],
-  )
-  h_col = find_col(
-      df,
-      [
-          "Humidity (%)",
-          "Humidity",
-          "Relative Humidity",
-          "hum",
-          "Outdoor Humidity",
-          "relative_humidity",
-      ],
-  )
-  w_col = find_col(
-      df,
-      [
-          "Wind Speed (mph)",
-          "Wind Speed",
-          "Wind",
-          "Wind_Speed",
-          "wind_mph",
-          "Wind (mph)",
-          "wind_avg",
-          "WindSpeed",
-      ],
-  )
-  r_col = find_col(
-      df, ["Daily Rain", "Rain", "Rainfall", "Precipitation", "Rain (in)"]
-  )
-  p_col = find_col(
-      df, ["Pressure", "Pressure (hPa)", "Barometric Pressure", "press"]
-  )
-  v_col = find_col(df, ["Visibility", "visib"])
-  f_col = find_col(df, ["Fog Index", "Fog"])
+  def latest_valid_num(col_candidates):
+    col = find_col(df, col_candidates)
+    if not col:
+      return None
+    valid = df[col].dropna()
+    if valid.empty:
+      return None
+    return clean_float(valid.iloc[-1])
+
+  t_candidates = [
+      "Temperature",
+      "Temp",
+      "Temp (F)",
+      "temp_f",
+      "Outdoor Temp",
+      "Air Temp",
+      "air_temperature",
+  ]
+  h_candidates = [
+      "Humidity (%)",
+      "Humidity",
+      "Relative Humidity",
+      "hum",
+      "Outdoor Humidity",
+      "relative_humidity",
+  ]
+  w_candidates = [
+      "Wind Speed (mph)",
+      "Wind Speed",
+      "Wind",
+      "Wind_Speed",
+      "wind_mph",
+      "Wind (mph)",
+      "wind_avg",
+      "WindSpeed",
+  ]
+  r_candidates = [
+      "Daily Rain",
+      "Rain",
+      "Rainfall",
+      "Precipitation",
+      "Rain (in)",
+  ]
+  p_candidates = [
+      "Pressure",
+      "Pressure (hPa)",
+      "Barometric Pressure",
+      "press",
+  ]
+  v_candidates = ["Visibility", "visib"]
+  f_candidates = ["Fog Index", "Fog"]
   c_col = find_col(df, ["Conditions", "wxString"])
 
-  val_t = clean_float(latest[t_col]) if t_col else None
-  val_h = clean_float(latest[h_col]) if h_col else None
-  val_w = clean_float(latest[w_col]) if w_col else None
-  val_r = clean_float(latest[r_col]) if r_col else None
-  val_p = clean_float(latest[p_col]) if p_col else None
-  val_v = clean_float(latest[v_col]) if v_col else None
-  val_f = clean_float(latest[f_col]) if f_col else None
+  val_t = latest_valid_num(t_candidates)
+  val_h = latest_valid_num(h_candidates)
+  val_w = latest_valid_num(w_candidates)
+  val_r = latest_valid_num(r_candidates)
+  val_p = latest_valid_num(p_candidates)
+  val_v = latest_valid_num(v_candidates)
+  val_f = latest_valid_num(f_candidates)
   val_c = (
       str(latest[c_col]).strip()
       if c_col and pd.notna(latest[c_col]) and str(latest[c_col]).strip()
@@ -657,6 +741,7 @@ def render_styled_chart(
     tick_format,
     day_x_range,
     y_range=None,
+    fill_to_zero=True,
 ):
   show_markers = len(clean_df) <= 15
   fig = px.line(
@@ -666,13 +751,17 @@ def render_styled_chart(
       title=title,
       markers=show_markers,
   )
-  fig.update_traces(
+  trace_kwargs = dict(
       line=dict(color=color_hex, width=2.5),
       marker=dict(size=7, color=color_hex),
-      fill="tozeroy",
-      fillcolor=fill_rgba,
+      connectgaps=True,
       hovertemplate="%{x|%b %d, %-I:%M %p}<br><b>%{y}</b><extra></extra>",
   )
+  if fill_to_zero:
+    trace_kwargs["fill"] = "tozeroy"
+    trace_kwargs["fillcolor"] = fill_rgba
+
+  fig.update_traces(**trace_kwargs)
   yaxis_dict = dict(
       showgrid=True,
       gridcolor="rgba(240,246,252,0.06)",
@@ -681,6 +770,7 @@ def render_styled_chart(
   )
   if y_range:
     yaxis_dict["range"] = y_range
+    yaxis_dict["autorange"] = False
 
   layout_args = dict(
       paper_bgcolor="rgba(0,0,0,0)",
@@ -855,6 +945,13 @@ def render_station_charts(
         "Timestamp"
     )
     if not clean_press.empty:
+      if custom_press_range:
+        press_y_range = custom_press_range
+      else:
+        p_min = float(clean_press[press_col].min())
+        p_max = float(clean_press[press_col].max())
+        press_y_range = [round(p_min - 5.0, 1), round(p_max + 5.0, 1)]
+
       st.plotly_chart(
           render_styled_chart(
               clean_press,
@@ -864,7 +961,8 @@ def render_station_charts(
               "rgba(168, 85, 247, 0.08)",
               tick_format,
               day_x_range,
-              y_range=custom_press_range,
+              y_range=press_y_range,
+              fill_to_zero=False,
           ),
           use_container_width=True,
           config=chart_config,
@@ -997,6 +1095,7 @@ def render_combined_chart(
                 mode=trace_mode,
                 name=station_name,
                 customdata=custom_labels,
+                connectgaps=True,
                 line=dict(color=colors.get(station_name, "#ffffff"), width=2.5),
                 marker=dict(size=7, color=colors.get(station_name, "#ffffff")),
                 hovertemplate=hover_tmpl,
@@ -1014,6 +1113,7 @@ def render_combined_chart(
   )
   if y_range:
     yaxis_dict["range"] = y_range
+    yaxis_dict["autorange"] = False
 
   layout_args = dict(
       title=title,
@@ -1495,7 +1595,6 @@ def render_dashboard(selected_page):
 
     chart_config = {"responsive": True, "displayModeBar": False}
 
-    # Unique ordered registry of every metric DIY BME280 can share with the selected station
     shared_metrics = [
         {
             "key": "temp",

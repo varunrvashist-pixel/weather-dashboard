@@ -155,38 +155,18 @@ def compute_relative_humidity(temp_c, dewp_c):
 
 
 def compute_diy_fog_index(df_diy, prox_span=120.0):
-  """Computes an accurate 0.0 (Clear) to 1.0 (Dense Fog) index for DIY BME280."""
+  """Computes a pure thermodynamic 0.0 (Clear) to 1.0 (Dense Fog) index from BME280 Temp & Humidity."""
   if df_diy.empty:
     return df_diy
 
   diy_out = df_diy.copy()
 
-  prox_col = find_col(
-      diy_out,
-      ["Proximity (raw)", "Proximity", "Prox", "proximity", "IR Proximity"],
-  )
-  flag_col = find_col(diy_out, ["Fog Detected", "Fog Flag"])
   temp_col = find_col(diy_out, ["Temperature", "Temp", "Temp (F)", "temp_f"])
   hum_col = find_col(
       diy_out, ["Humidity (%)", "Humidity", "Relative Humidity", "hum"]
   )
 
-  # 1. Proximity Score (0.0 - 1.0) anchored to clear-sky 10th percentile baseline
-  if prox_col:
-    prox = pd.to_numeric(diy_out[prox_col], errors="coerce")
-    valid_prox = prox.dropna()
-    if not valid_prox.empty:
-      baseline = float(np.percentile(valid_prox, 10))
-      noise_floor = baseline + 4.0
-      prox_score = ((prox - noise_floor) / prox_span).clip(0.0, 1.0).fillna(0.0)
-    else:
-      prox_score = pd.Series(0.0, index=diy_out.index)
-  else:
-    prox_score = pd.Series(0.0, index=diy_out.index)
-
-  # 2. Thermodynamic Saturation Score (0.0 - 0.45) from Temperature & Humidity
   thermo_score = pd.Series(0.0, index=diy_out.index)
-  rh_series = None
   if temp_col and hum_col:
     tf = pd.to_numeric(
         diy_out[temp_col].astype(str).str.replace(r"[^\d.-]", "", regex=True),
@@ -196,7 +176,6 @@ def compute_diy_fog_index(df_diy, prox_span=120.0):
         diy_out[hum_col].astype(str).str.replace(r"[^\d.-]", "", regex=True),
         errors="coerce",
     )
-    rh_series = rh
 
     tc = (tf - 32.0) * 5.0 / 9.0
     rh_safe = rh.clip(1.0, 100.0)
@@ -204,27 +183,14 @@ def compute_diy_fog_index(df_diy, prox_span=120.0):
     dew_f = ((237.7 * alpha) / (17.27 - alpha)) * 9.0 / 5.0 + 32.0
     spread_f = (tf - dew_f).clip(lower=0.0)
 
-    spread_factor = ((3.5 - spread_f) / 3.5).clip(0.0, 1.0)
-    rh_factor = ((rh - 85.0) / 15.0).clip(0.0, 1.0)
-    thermo_score = (0.45 * spread_factor * rh_factor).fillna(0.0)
+    # Activates once RH >= 82% and dew-point spread <= 4.5°F, scaling up to 1.00 at saturation
+    spread_factor = ((4.5 - spread_f) / 4.5).clip(0.0, 1.0)
+    rh_factor = ((rh - 82.0) / 17.0).clip(0.0, 1.0)
+    thermo_score = (
+        (spread_factor**0.75) * (rh_factor**0.85)
+    ).fillna(0.0)
 
-  # Dampen false IR proximity spikes if ambient air is dry (RH < 75%)
-  if rh_series is not None:
-    dry_mask = rh_series < 75.0
-    prox_score = np.where(dry_mask, prox_score * 0.25, prox_score)
-
-  combined_fog = np.maximum(prox_score, thermo_score)
-
-  # 3. Hardware Fog Detected Flag override
-  if flag_col:
-    fog_flag = pd.to_numeric(diy_out[flag_col], errors="coerce").fillna(0)
-    combined_fog = np.where(
-        fog_flag >= 1, np.maximum(combined_fog, 0.85), combined_fog
-    )
-
-  diy_out["Fog Index"] = (
-      pd.Series(combined_fog, index=diy_out.index).clip(0.0, 1.0).round(2)
-  )
+  diy_out["Fog Index"] = thermo_score.clip(0.0, 1.0).round(2)
   return diy_out
 
 

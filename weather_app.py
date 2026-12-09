@@ -1224,44 +1224,6 @@ def switch_tab(page_key):
   st.session_state.current_page = page_key
 
 
-nav_cols = st.columns(5)
-
-tabs = [
-    ("🛠️ BME280", "DIY_BME280"),
-    ("⚡ Tempest", "TEMPEST"),
-    ("🏡 La Crosse", "LACROSSE"),
-    ("✈️ METAR", "METAR"),
-    ("📊 Station Comparison", "COMPARISON"),
-]
-
-for col, (label, page_key) in zip(nav_cols, tabs):
-  with col:
-    is_active = st.session_state.current_page == page_key
-    st.button(
-        label,
-        key=f"nav_{page_key}",
-        type="primary" if is_active else "secondary",
-        use_container_width=True,
-        on_click=switch_tab,
-        args=(page_key,),
-    )
-
-st.markdown(
-    "<hr style='margin-top: 0.5rem; margin-bottom: 1.5rem;'>",
-    unsafe_allow_html=True,
-)
-
-
-# ---------------- RENDER SELECTED DASHBOARD ----------------
-# ---------------- MAIN APP NAVIGATION BUTTONS ----------------
-if "current_page" not in st.session_state:
-  st.session_state.current_page = "DIY_BME280"
-
-
-def switch_tab(page_key):
-  st.session_state.current_page = page_key
-
-
 with st.container(key="top_nav_dock"):
   nav_cols = st.columns(5)
 

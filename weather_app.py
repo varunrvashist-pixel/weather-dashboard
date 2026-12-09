@@ -63,28 +63,51 @@ st.markdown(
         border-color: rgba(240, 246, 252, 0.08) !important;
     }
     
-    /* Top Navigation Button Styling */
-    div.stButton > button {
-        border-radius: 8px !important;
-        border: 1px solid rgba(240, 246, 252, 0.2) !important;
-        background-color: rgba(22, 27, 34, 0.8) !important;
-        color: #e6edf3 !important;
-        font-weight: 600 !important;
-        padding: 0.5rem 0.75rem !important;
-        font-size: 0.88rem !important;
-        transition: all 0.2s ease-in-out;
-    }
-    div.stButton > button:hover {
-        border-color: #ff4b4b !important;
-        color: #ff4b4b !important;
+    /* Segmented Glass Navigation Dock */
+    div[data-testid="stHorizontalBlock"]:has(button[kind="primary"]),
+    div[data-testid="stHorizontalBlock"]:has(button[kind="secondary"]) {
+        background: rgba(22, 27, 34, 0.72) !important;
+        border: 1px solid rgba(240, 246, 252, 0.09) !important;
+        border-radius: 16px !important;
+        padding: 6px !important;
+        gap: 6px !important;
+        backdrop-filter: blur(16px) !important;
+        -webkit-backdrop-filter: blur(16px) !important;
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.06) !important;
     }
 
-    /* Active / Selected Tab Style (Red) */
+    /* Inactive Navigation Pills */
+    div.stButton > button[kind="secondary"] {
+        border-radius: 11px !important;
+        border: 1px solid transparent !important;
+        background: transparent !important;
+        color: #8b949e !important;
+        font-weight: 600 !important;
+        padding: 0.6rem 0.85rem !important;
+        font-size: 0.9rem !important;
+        letter-spacing: 0.01em !important;
+        transition: all 0.22s cubic-bezier(0.4, 0, 0.2, 1) !important;
+    }
+
+    div.stButton > button[kind="secondary"]:hover {
+        background: rgba(240, 246, 252, 0.06) !important;
+        color: #f0f6fc !important;
+        border-color: rgba(240, 246, 252, 0.1) !important;
+        transform: translateY(-1px);
+    }
+
+    /* Active Selected Pill (Sleek Crimson-Coral Gradient + Subtle Inner Rim) */
     div.stButton > button[kind="primary"] {
-        background-color: #da3633 !important;
-        border-color: #f85149 !important;
+        border-radius: 11px !important;
+        background: linear-gradient(135deg, #e5484d 0%, #c92a2a 100%) !important;
+        border: 1px solid rgba(255, 135, 135, 0.45) !important;
         color: #ffffff !important;
-        box-shadow: 0 0 10px rgba(218, 54, 51, 0.4) !important;
+        font-weight: 700 !important;
+        padding: 0.6rem 0.85rem !important;
+        font-size: 0.9rem !important;
+        letter-spacing: 0.01em !important;
+        box-shadow: 0 4px 16px rgba(229, 72, 77, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.25) !important;
+        transition: all 0.22s cubic-bezier(0.4, 0, 0.2, 1) !important;
     }
 </style>
 """,

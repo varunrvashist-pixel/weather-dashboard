@@ -26,120 +26,94 @@ st.markdown(
 <style>
     /* Dark background canvas */
     .stApp {
-        background-color: #0d1117;
+        background: radial-gradient(circle at 15% 10%, #161b26 0%, #0d1117 45%, #090c10 100%) !important;
         color: #e6edf3;
         font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
     }
 
-    /* Elevated Glass Cards (Targets st.container(border=True) across Streamlit versions) */
-    div[data-testid="stVerticalBlockBorderWrapper"],
-    div[data-testid="stVerticalBlock"] > div[style*="border"],
-    div[data-border="true"] {
-        background: linear-gradient(145deg, rgba(22, 27, 34, 0.85) 0%, rgba(13, 17, 23, 0.92) 100%) !important;
+    /* Named Glass Cards (100% reliable via st.container(key=...)) */
+    div[class*="st-key-card_"] {
+        background: linear-gradient(145deg, rgba(24, 30, 40, 0.85) 0%, rgba(15, 19, 26, 0.92) 100%) !important;
         border: 1px solid rgba(240, 246, 252, 0.12) !important;
-        border-radius: 16px !important;
-        padding: 1.25rem !important;
-        backdrop-filter: blur(16px) !important;
-        -webkit-backdrop-filter: blur(16px) !important;
-        box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
-        margin-bottom: 1rem !important;
-        transition: border-color 0.2s ease, box-shadow 0.2s ease;
+        border-radius: 18px !important;
+        padding: 1.35rem 1.4rem !important;
+        backdrop-filter: blur(18px) !important;
+        -webkit-backdrop-filter: blur(18px) !important;
+        box-shadow: 0 14px 34px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.09) !important;
+        margin-bottom: 1.1rem !important;
+        transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease !important;
     }
 
-    div[data-testid="stVerticalBlockBorderWrapper"]:hover,
-    div[data-border="true"]:hover {
-        border-color: rgba(240, 246, 252, 0.22) !important;
-        box-shadow: 0 14px 36px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.12) !important;
+    div[class*="st-key-card_"]:hover {
+        border-color: rgba(240, 246, 252, 0.24) !important;
+        box-shadow: 0 18px 40px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.14) !important;
     }
 
-    /* Individual Metric Boxes Inside Cards */
+    /* Inner Metric Tiles */
     div[data-testid="stMetric"] {
-        background: rgba(240, 246, 252, 0.03) !important;
-        border: 1px solid rgba(240, 246, 252, 0.06) !important;
+        background: rgba(255, 255, 255, 0.03) !important;
+        border: 1px solid rgba(240, 246, 252, 0.07) !important;
         border-radius: 12px !important;
-        padding: 0.75rem 0.9rem !important;
+        padding: 0.8rem 1rem !important;
+    }
+
+    div[data-testid="stMetricValue"] {
+        font-size: 1.85rem !important;
+        font-weight: 700 !important;
+        color: #f0f6fc !important;
+        letter-spacing: -0.02em !important;
+    }
+
+    div[data-testid="stMetricLabel"] {
+        color: #8b949e !important;
+        font-size: 0.78rem !important;
+        text-transform: uppercase !important;
+        letter-spacing: 0.07em !important;
+        font-weight: 600 !important;
     }
 
     /* Segmented Glass Navigation Dock */
-    div[data-testid="stHorizontalBlock"]:has(div.stButton) {
-        background: rgba(22, 27, 34, 0.78) !important;
+    div.st-key-top_nav_dock {
+        background: rgba(20, 25, 34, 0.85) !important;
         border: 1px solid rgba(240, 246, 252, 0.1) !important;
         border-radius: 16px !important;
         padding: 6px !important;
-        gap: 6px !important;
-        backdrop-filter: blur(16px) !important;
-        -webkit-backdrop-filter: blur(16px) !important;
-        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.06) !important;
+        backdrop-filter: blur(18px) !important;
+        box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.07) !important;
     }
 
-    /* Inactive Navigation Pills */
-    div.stButton > button[kind="secondary"],
-    div.stButton > button[data-testid="stBaseButton-secondary"] {
+    /* Inactive Nav Buttons */
+    div.st-key-top_nav_dock button[kind="secondary"],
+    div.st-key-top_nav_dock button[data-testid="stBaseButton-secondary"] {
         border-radius: 11px !important;
         border: 1px solid transparent !important;
         background: transparent !important;
         color: #8b949e !important;
         font-weight: 600 !important;
-        padding: 0.6rem 0.85rem !important;
-        font-size: 0.9rem !important;
-        transition: all 0.22s cubic-bezier(0.4, 0, 0.2, 1) !important;
+        padding: 0.55rem 0.8rem !important;
+        transition: all 0.2s ease !important;
     }
 
-    div.stButton > button[kind="secondary"]:hover,
-    div.stButton > button[data-testid="stBaseButton-secondary"]:hover {
+    div.st-key-top_nav_dock button[kind="secondary"]:hover,
+    div.st-key-top_nav_dock button[data-testid="stBaseButton-secondary"]:hover {
         background: rgba(240, 246, 252, 0.07) !important;
         color: #f0f6fc !important;
         border-color: rgba(240, 246, 252, 0.12) !important;
     }
 
-    /* Active Selected Pill */
-    div.stButton > button[kind="primary"],
-    div.stButton > button[data-testid="stBaseButton-primary"] {
+    /* Active Selected Nav Button */
+    div.st-key-top_nav_dock button[kind="primary"],
+    div.st-key-top_nav_dock button[data-testid="stBaseButton-primary"] {
         border-radius: 11px !important;
         background: linear-gradient(135deg, #e5484d 0%, #c92a2a 100%) !important;
         border: 1px solid rgba(255, 135, 135, 0.45) !important;
         color: #ffffff !important;
         font-weight: 700 !important;
-        padding: 0.6rem 0.85rem !important;
-        font-size: 0.9rem !important;
-        box-shadow: 0 4px 16px rgba(229, 72, 77, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.25) !important;
+        padding: 0.55rem 0.8rem !important;
+        box-shadow: 0 4px 16px rgba(229, 72, 77, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.25) !important;
     }
 
-    /* Inactive Navigation Pills */
-    div.stButton > button[kind="secondary"] {
-        border-radius: 11px !important;
-        border: 1px solid transparent !important;
-        background: transparent !important;
-        color: #8b949e !important;
-        font-weight: 600 !important;
-        padding: 0.6rem 0.85rem !important;
-        font-size: 0.9rem !important;
-        letter-spacing: 0.01em !important;
-        transition: all 0.22s cubic-bezier(0.4, 0, 0.2, 1) !important;
-    }
-
-    div.stButton > button[kind="secondary"]:hover {
-        background: rgba(240, 246, 252, 0.06) !important;
-        color: #f0f6fc !important;
-        border-color: rgba(240, 246, 252, 0.1) !important;
-        transform: translateY(-1px);
-    }
-
-    /* Active Selected Pill (Sleek Crimson-Coral Gradient + Subtle Inner Rim) */
-    div.stButton > button[kind="primary"] {
-        border-radius: 11px !important;
-        background: linear-gradient(135deg, #e5484d 0%, #c92a2a 100%) !important;
-        border: 1px solid rgba(255, 135, 135, 0.45) !important;
-        color: #ffffff !important;
-        font-weight: 700 !important;
-        padding: 0.6rem 0.85rem !important;
-        font-size: 0.9rem !important;
-        letter-spacing: 0.01em !important;
-        box-shadow: 0 4px 16px rgba(229, 72, 77, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.25) !important;
-        transition: all 0.22s cubic-bezier(0.4, 0, 0.2, 1) !important;
-    }
-
-    /* Glowing Glass Icon Badge for Section Headers */
+    /* Glowing Glass Icon Badges */
     .station-header {
         display: flex;
         align-items: center;
@@ -150,37 +124,42 @@ st.markdown(
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        width: 38px;
-        height: 38px;
-        border-radius: 11px;
-        font-size: 1.15rem;
-        border: 1px solid rgba(255, 255, 255, 0.14);
-        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 4px 12px rgba(0, 0, 0, 0.35);
+        width: 40px;
+        height: 40px;
+        border-radius: 12px;
+        font-size: 1.2rem;
+        border: 1px solid rgba(255, 255, 255, 0.15);
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 6px 14px rgba(0, 0, 0, 0.4);
     }
     .badge-diy {
-        background: linear-gradient(135deg, rgba(249, 115, 22, 0.22), rgba(234, 88, 12, 0.08));
+        background: linear-gradient(135deg, rgba(249, 115, 22, 0.25), rgba(234, 88, 12, 0.08));
         color: #fb923c;
-        border-color: rgba(251, 146, 60, 0.35);
+        border-color: rgba(251, 146, 60, 0.4);
     }
     .badge-tempest {
-        background: linear-gradient(135deg, rgba(6, 182, 212, 0.22), rgba(8, 145, 178, 0.08));
+        background: linear-gradient(135deg, rgba(6, 182, 212, 0.25), rgba(8, 145, 178, 0.08));
         color: #22d3ee;
-        border-color: rgba(34, 211, 238, 0.35);
+        border-color: rgba(34, 211, 238, 0.4);
     }
     .badge-lacrosse {
-        background: linear-gradient(135deg, rgba(59, 130, 246, 0.22), rgba(37, 99, 235, 0.08));
+        background: linear-gradient(135deg, rgba(59, 130, 246, 0.25), rgba(37, 99, 235, 0.08));
         color: #60a5fa;
-        border-color: rgba(96, 165, 250, 0.35);
+        border-color: rgba(96, 165, 250, 0.4);
     }
     .badge-metar {
-        background: linear-gradient(135deg, rgba(16, 185, 129, 0.22), rgba(5, 150, 105, 0.08));
+        background: linear-gradient(135deg, rgba(16, 185, 129, 0.25), rgba(5, 150, 105, 0.08));
         color: #34d399;
-        border-color: rgba(52, 211, 153, 0.35);
+        border-color: rgba(52, 211, 153, 0.4);
     }
     .badge-comp {
-        background: linear-gradient(135deg, rgba(168, 85, 247, 0.22), rgba(147, 51, 234, 0.08));
+        background: linear-gradient(135deg, rgba(168, 85, 247, 0.25), rgba(147, 51, 234, 0.08));
         color: #c084fc;
-        border-color: rgba(192, 132, 252, 0.35);
+        border-color: rgba(192, 132, 252, 0.4);
+    }
+
+    hr {
+        margin: 1.25rem 0 !important;
+        border-color: rgba(240, 246, 252, 0.08) !important;
     }
 </style>
 """,
@@ -1274,6 +1253,45 @@ st.markdown(
 
 
 # ---------------- RENDER SELECTED DASHBOARD ----------------
+# ---------------- MAIN APP NAVIGATION BUTTONS ----------------
+if "current_page" not in st.session_state:
+  st.session_state.current_page = "DIY_BME280"
+
+
+def switch_tab(page_key):
+  st.session_state.current_page = page_key
+
+
+with st.container(key="top_nav_dock"):
+  nav_cols = st.columns(5)
+
+  tabs = [
+      ("◈ BME280", "DIY_BME280"),
+      ("⚡ Tempest", "TEMPEST"),
+      ("⌂ La Crosse", "LACROSSE"),
+      ("✈ METAR", "METAR"),
+      ("⇄ Comparison", "COMPARISON"),
+  ]
+
+  for col, (label, page_key) in zip(nav_cols, tabs):
+    with col:
+      is_active = st.session_state.current_page == page_key
+      st.button(
+          label,
+          key=f"nav_{page_key}",
+          type="primary" if is_active else "secondary",
+          use_container_width=True,
+          on_click=switch_tab,
+          args=(page_key,),
+      )
+
+st.markdown(
+    "<hr style='margin-top: 0.75rem; margin-bottom: 1.5rem;'>",
+    unsafe_allow_html=True,
+)
+
+
+# ---------------- RENDER SELECTED DASHBOARD ----------------
 @st.fragment(run_every="180s")
 def render_dashboard(selected_page):
 
@@ -1290,15 +1308,15 @@ def render_dashboard(selected_page):
 
     df_diy = compute_diy_fog_index(load_sheet_data(DIY_SHEET_ID))
 
-    with st.container(border=True):
+    with st.container(key="card_diy_curr"):
       m_diy = extract_station_metrics(df_diy)
       status_tag = get_live_badge(m_diy["raw_ts"]) if m_diy else "⚪ OFFLINE"
 
       st.markdown(
           "<div style='display:flex; justify-content:space-between;"
-          " align-items:center;'><b><i class='bi bi-activity'"
-          " style='color:#fb923c; margin-right:6px;'></i>Current Conditions"
-          f" (BME280)</b>{status_tag}</div>",
+          " align-items:center; margin-bottom:0.65rem;'><b><i class='bi"
+          " bi-activity' style='color:#fb923c; margin-right:6px;'></i>Current"
+          f" Conditions (BME280)</b>{status_tag}</div>",
           unsafe_allow_html=True,
       )
 
@@ -1321,7 +1339,7 @@ def render_dashboard(selected_page):
         st.warning("No live data available for DIY Station.")
 
     if not df_diy.empty:
-      with st.container(border=True):
+      with st.container(key="card_diy_fc"):
         fc_header_l, fc_header_r = st.columns([2, 1])
         with fc_header_l:
           st.markdown(
@@ -1398,15 +1416,15 @@ def render_dashboard(selected_page):
 
     df_tempest = add_daily_cumulative_rain(load_sheet_data(TEMPEST_SHEET_ID))
 
-    with st.container(border=True):
+    with st.container(key="card_tempest_curr"):
       m_tempest = extract_station_metrics(df_tempest)
       status_tag = (
           get_live_badge(m_tempest["raw_ts"]) if m_tempest else "⚪ OFFLINE"
       )
       st.markdown(
           "<div style='display:flex; justify-content:space-between;"
-          " align-items:center;'><b><i class='bi bi-broadcast'"
-          " style='color:#22d3ee; margin-right:6px;'></i>Current"
+          " align-items:center; margin-bottom:0.65rem;'><b><i class='bi"
+          " bi-broadcast' style='color:#22d3ee; margin-right:6px;'></i>Current"
           f" Conditions</b>{status_tag}</div>",
           unsafe_allow_html=True,
       )
@@ -1448,16 +1466,16 @@ def render_dashboard(selected_page):
 
     df_lacrosse = load_sheet_data(LACROSSE_SHEET_ID)
 
-    with st.container(border=True):
+    with st.container(key="card_lacrosse_curr"):
       m_lacrosse = extract_station_metrics(df_lacrosse)
       status_tag = (
           get_live_badge(m_lacrosse["raw_ts"]) if m_lacrosse else "⚪ OFFLINE"
       )
       st.markdown(
           "<div style='display:flex; justify-content:space-between;"
-          " align-items:center;'><b><i class='bi bi-house-heart'"
-          " style='color:#60a5fa; margin-right:6px;'></i>Current"
-          f" Conditions</b>{status_tag}</div>",
+          " align-items:center; margin-bottom:0.65rem;'><b><i class='bi"
+          " bi-house-heart' style='color:#60a5fa;"
+          f" margin-right:6px;'></i>Current Conditions</b>{status_tag}</div>",
           unsafe_allow_html=True,
       )
       if m_lacrosse:
@@ -1498,7 +1516,7 @@ def render_dashboard(selected_page):
     df_metar = load_sheet_data(METAR_SHEET_ID)
     live_banner = fetch_live_metar_banner("KSQL")
 
-    with st.container(border=True):
+    with st.container(key="card_metar_curr"):
       m_metar = extract_station_metrics(df_metar)
       status_tag = (
           get_live_badge(m_metar["raw_ts"], max_live_mins=65)
@@ -1533,8 +1551,8 @@ def render_dashboard(selected_page):
 
       st.markdown(
           "<div style='display:flex; justify-content:space-between;"
-          " align-items:center;'><b><i class='bi bi-radar'"
-          " style='color:#34d399; margin-right:6px;'></i>KSQL Surface"
+          " align-items:center; margin-bottom:0.65rem;'><b><i class='bi"
+          " bi-radar' style='color:#34d399; margin-right:6px;'></i>KSQL Surface"
           f" Report</b><div>{get_fog_badge(fog_risk)} {cat_badge}"
           f" {status_tag}</div></div>",
           unsafe_allow_html=True,
@@ -1616,16 +1634,16 @@ def render_dashboard(selected_page):
 
     if comp_station_choice == "Tempest":
       target_df = df_tempest
-      with st.container(border=True):
+      with st.container(key="card_comp_tempest"):
         m_tempest = extract_station_metrics(df_tempest)
         status_tag = (
             get_live_badge(m_tempest["raw_ts"]) if m_tempest else "⚪ OFFLINE"
         )
         st.markdown(
             "<div style='display:flex; justify-content:space-between;"
-            " align-items:center;'><b><i class='bi bi-broadcast'"
-            " style='color:#22d3ee; margin-right:6px;'></i>Tempest"
-            f" Station</b>{status_tag}</div>",
+            " align-items:center; margin-bottom:0.65rem;'><b><i class='bi"
+            " bi-broadcast' style='color:#22d3ee;"
+            f" margin-right:6px;'></i>Tempest Station</b>{status_tag}</div>",
             unsafe_allow_html=True,
         )
         if m_tempest:
@@ -1641,7 +1659,7 @@ def render_dashboard(selected_page):
 
     else:
       target_df = df_metar_norm
-      with st.container(border=True):
+      with st.container(key="card_comp_metar"):
         m_metar = extract_station_metrics(df_metar_norm)
         status_tag = (
             get_live_badge(m_metar["raw_ts"], max_live_mins=65)
@@ -1650,8 +1668,8 @@ def render_dashboard(selected_page):
         )
         st.markdown(
             "<div style='display:flex; justify-content:space-between;"
-            " align-items:center;'><b><i class='bi bi-radar'"
-            " style='color:#34d399; margin-right:6px;'></i>KSQL METAR"
+            " align-items:center; margin-bottom:0.65rem;'><b><i class='bi"
+            " bi-radar' style='color:#34d399; margin-right:6px;'></i>KSQL METAR"
             f" Station</b>{status_tag}</div>",
             unsafe_allow_html=True,
         )

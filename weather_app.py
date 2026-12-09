@@ -31,50 +31,78 @@ st.markdown(
         font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
     }
 
-    /* Elevated Glass Cards */
-    div[data-testid="stVerticalBlockBorderWrapper"] {
-        background: rgba(22, 27, 34, 0.75) !important;
-        border: 1px solid rgba(240, 246, 252, 0.1) !important;
-        border-radius: 14px !important;
-        padding: 1.15rem !important;
-        backdrop-filter: blur(12px) !important;
-        -webkit-backdrop-filter: blur(12px) !important;
-        box-shadow: 0 8px 24px rgba(1, 4, 9, 0.4) !important;
-        margin-bottom: 0.85rem !important;
+    /* Elevated Glass Cards (Targets st.container(border=True) across Streamlit versions) */
+    div[data-testid="stVerticalBlockBorderWrapper"],
+    div[data-testid="stVerticalBlock"] > div[style*="border"],
+    div[data-border="true"] {
+        background: linear-gradient(145deg, rgba(22, 27, 34, 0.85) 0%, rgba(13, 17, 23, 0.92) 100%) !important;
+        border: 1px solid rgba(240, 246, 252, 0.12) !important;
+        border-radius: 16px !important;
+        padding: 1.25rem !important;
+        backdrop-filter: blur(16px) !important;
+        -webkit-backdrop-filter: blur(16px) !important;
+        box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
+        margin-bottom: 1rem !important;
+        transition: border-color 0.2s ease, box-shadow 0.2s ease;
     }
 
-    /* Metric Card Typography */
-    div[data-testid="stMetricValue"] {
-        font-size: 1.85rem !important;
-        font-weight: 700 !important;
-        color: #f0f6fc !important;
-        letter-spacing: -0.02em !important;
-    }
-    div[data-testid="stMetricLabel"] {
-        color: #8b949e !important;
-        font-size: 0.82rem !important;
-        text-transform: uppercase !important;
-        letter-spacing: 0.06em !important;
-        font-weight: 600 !important;
+    div[data-testid="stVerticalBlockBorderWrapper"]:hover,
+    div[data-border="true"]:hover {
+        border-color: rgba(240, 246, 252, 0.22) !important;
+        box-shadow: 0 14px 36px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.12) !important;
     }
 
-    /* Compact Divider */
-    hr {
-        margin: 1.5rem 0 !important;
-        border-color: rgba(240, 246, 252, 0.08) !important;
+    /* Individual Metric Boxes Inside Cards */
+    div[data-testid="stMetric"] {
+        background: rgba(240, 246, 252, 0.03) !important;
+        border: 1px solid rgba(240, 246, 252, 0.06) !important;
+        border-radius: 12px !important;
+        padding: 0.75rem 0.9rem !important;
     }
-    
+
     /* Segmented Glass Navigation Dock */
-    div[data-testid="stHorizontalBlock"]:has(button[kind="primary"]),
-    div[data-testid="stHorizontalBlock"]:has(button[kind="secondary"]) {
-        background: rgba(22, 27, 34, 0.72) !important;
-        border: 1px solid rgba(240, 246, 252, 0.09) !important;
+    div[data-testid="stHorizontalBlock"]:has(div.stButton) {
+        background: rgba(22, 27, 34, 0.78) !important;
+        border: 1px solid rgba(240, 246, 252, 0.1) !important;
         border-radius: 16px !important;
         padding: 6px !important;
         gap: 6px !important;
         backdrop-filter: blur(16px) !important;
         -webkit-backdrop-filter: blur(16px) !important;
         box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.06) !important;
+    }
+
+    /* Inactive Navigation Pills */
+    div.stButton > button[kind="secondary"],
+    div.stButton > button[data-testid="stBaseButton-secondary"] {
+        border-radius: 11px !important;
+        border: 1px solid transparent !important;
+        background: transparent !important;
+        color: #8b949e !important;
+        font-weight: 600 !important;
+        padding: 0.6rem 0.85rem !important;
+        font-size: 0.9rem !important;
+        transition: all 0.22s cubic-bezier(0.4, 0, 0.2, 1) !important;
+    }
+
+    div.stButton > button[kind="secondary"]:hover,
+    div.stButton > button[data-testid="stBaseButton-secondary"]:hover {
+        background: rgba(240, 246, 252, 0.07) !important;
+        color: #f0f6fc !important;
+        border-color: rgba(240, 246, 252, 0.12) !important;
+    }
+
+    /* Active Selected Pill */
+    div.stButton > button[kind="primary"],
+    div.stButton > button[data-testid="stBaseButton-primary"] {
+        border-radius: 11px !important;
+        background: linear-gradient(135deg, #e5484d 0%, #c92a2a 100%) !important;
+        border: 1px solid rgba(255, 135, 135, 0.45) !important;
+        color: #ffffff !important;
+        font-weight: 700 !important;
+        padding: 0.6rem 0.85rem !important;
+        font-size: 0.9rem !important;
+        box-shadow: 0 4px 16px rgba(229, 72, 77, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.25) !important;
     }
 
     /* Inactive Navigation Pills */

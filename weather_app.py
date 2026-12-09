@@ -22,6 +22,7 @@ st.set_page_config(
 # ---------------- THEME & GLASSMORPHIC STYLING ----------------
 st.markdown(
     """
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
 <style>
     /* Dark background canvas */
     .stApp {
@@ -108,6 +109,50 @@ st.markdown(
         letter-spacing: 0.01em !important;
         box-shadow: 0 4px 16px rgba(229, 72, 77, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.25) !important;
         transition: all 0.22s cubic-bezier(0.4, 0, 0.2, 1) !important;
+    }
+
+    /* Glowing Glass Icon Badge for Section Headers */
+    .station-header {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        margin-bottom: 0.25rem;
+    }
+    .station-icon-badge {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 38px;
+        height: 38px;
+        border-radius: 11px;
+        font-size: 1.15rem;
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 4px 12px rgba(0, 0, 0, 0.35);
+    }
+    .badge-diy {
+        background: linear-gradient(135deg, rgba(249, 115, 22, 0.22), rgba(234, 88, 12, 0.08));
+        color: #fb923c;
+        border-color: rgba(251, 146, 60, 0.35);
+    }
+    .badge-tempest {
+        background: linear-gradient(135deg, rgba(6, 182, 212, 0.22), rgba(8, 145, 178, 0.08));
+        color: #22d3ee;
+        border-color: rgba(34, 211, 238, 0.35);
+    }
+    .badge-lacrosse {
+        background: linear-gradient(135deg, rgba(59, 130, 246, 0.22), rgba(37, 99, 235, 0.08));
+        color: #60a5fa;
+        border-color: rgba(96, 165, 250, 0.35);
+    }
+    .badge-metar {
+        background: linear-gradient(135deg, rgba(16, 185, 129, 0.22), rgba(5, 150, 105, 0.08));
+        color: #34d399;
+        border-color: rgba(52, 211, 153, 0.35);
+    }
+    .badge-comp {
+        background: linear-gradient(135deg, rgba(168, 85, 247, 0.22), rgba(147, 51, 234, 0.08));
+        color: #c084fc;
+        border-color: rgba(192, 132, 252, 0.35);
     }
 </style>
 """,
@@ -1206,7 +1251,11 @@ def render_dashboard(selected_page):
 
   if selected_page == "DIY_BME280":
     st.markdown(
-        "<h2 style='margin-bottom:0.2rem;'>🌦️ DIY Weather Command Center</h2>",
+        "<div class='station-header'>"
+        "<span class='station-icon-badge badge-diy'><i class='bi"
+        " bi-cpu'></i></span>"
+        "<h2 style='margin:0;'>DIY Weather Command Center</h2>"
+        "</div>",
         unsafe_allow_html=True,
     )
     st.caption("Real-Time Microclimate Monitoring & Fog Prediction via BME280")
@@ -1219,7 +1268,8 @@ def render_dashboard(selected_page):
 
       st.markdown(
           "<div style='display:flex; justify-content:space-between;"
-          " align-items:center;'><b>🛠️ Current Conditions"
+          " align-items:center;'><b><i class='bi bi-activity'"
+          " style='color:#fb923c; margin-right:6px;'></i>Current Conditions"
           f" (BME280)</b>{status_tag}</div>",
           unsafe_allow_html=True,
       )
@@ -1247,8 +1297,9 @@ def render_dashboard(selected_page):
         fc_header_l, fc_header_r = st.columns([2, 1])
         with fc_header_l:
           st.markdown(
-              "<span style='font-weight:700; font-size:1.05rem;'>🔮 Historical"
-              " Pattern Forecast</span>",
+              "<span style='font-weight:700; font-size:1.05rem;'><i class='bi"
+              " bi-graph-up-arrow' style='color:#fb923c;"
+              " margin-right:6px;'></i>Historical Pattern Forecast</span>",
               unsafe_allow_html=True,
           )
         with fc_header_r:
@@ -1308,7 +1359,11 @@ def render_dashboard(selected_page):
 
   elif selected_page == "TEMPEST":
     st.markdown(
-        "<h2 style='margin-bottom:0.2rem;'>⚡ Tempest Weather Station</h2>",
+        "<div class='station-header'>"
+        "<span class='station-icon-badge badge-tempest'><i class='bi"
+        " bi-cloud-lightning-rain'></i></span>"
+        "<h2 style='margin:0;'>Tempest Weather Station</h2>"
+        "</div>",
         unsafe_allow_html=True,
     )
     st.caption("Real-Time Telemetry via WeatherFlow Tempest")
@@ -1322,7 +1377,9 @@ def render_dashboard(selected_page):
       )
       st.markdown(
           "<div style='display:flex; justify-content:space-between;"
-          f" align-items:center;'><b>⚡ Current Conditions</b>{status_tag}</div>",
+          " align-items:center;'><b><i class='bi bi-broadcast'"
+          " style='color:#22d3ee; margin-right:6px;'></i>Current"
+          f" Conditions</b>{status_tag}</div>",
           unsafe_allow_html=True,
       )
       if m_tempest:
@@ -1352,7 +1409,11 @@ def render_dashboard(selected_page):
 
   elif selected_page == "LACROSSE":
     st.markdown(
-        "<h2 style='margin-bottom:0.2rem;'>🏡 La Crosse Weather Station</h2>",
+        "<div class='station-header'>"
+        "<span class='station-icon-badge badge-lacrosse'><i class='bi"
+        " bi-thermometer-half'></i></span>"
+        "<h2 style='margin:0;'>La Crosse Weather Station</h2>"
+        "</div>",
         unsafe_allow_html=True,
     )
     st.caption("Local Ambient Telemetry via La Crosse Sensors")
@@ -1366,7 +1427,9 @@ def render_dashboard(selected_page):
       )
       st.markdown(
           "<div style='display:flex; justify-content:space-between;"
-          f" align-items:center;'><b>🏡 Current Conditions</b>{status_tag}</div>",
+          " align-items:center;'><b><i class='bi bi-house-heart'"
+          " style='color:#60a5fa; margin-right:6px;'></i>Current"
+          f" Conditions</b>{status_tag}</div>",
           unsafe_allow_html=True,
       )
       if m_lacrosse:
@@ -1393,7 +1456,11 @@ def render_dashboard(selected_page):
 
   elif selected_page == "METAR":
     st.markdown(
-        "<h2 style='margin-bottom:0.2rem;'>✈️ Aviation METAR Feed (KSQL)</h2>",
+        "<div class='station-header'>"
+        "<span class='station-icon-badge badge-metar'><i class='bi"
+        " bi-airplane-engines'></i></span>"
+        "<h2 style='margin:0;'>Aviation METAR Feed (KSQL)</h2>"
+        "</div>",
         unsafe_allow_html=True,
     )
     st.caption(
@@ -1438,7 +1505,8 @@ def render_dashboard(selected_page):
 
       st.markdown(
           "<div style='display:flex; justify-content:space-between;"
-          " align-items:center;'><b>🛫 KSQL Surface"
+          " align-items:center;'><b><i class='bi bi-radar'"
+          " style='color:#34d399; margin-right:6px;'></i>KSQL Surface"
           f" Report</b><div>{get_fog_badge(fog_risk)} {cat_badge}"
           f" {status_tag}</div></div>",
           unsafe_allow_html=True,
@@ -1491,7 +1559,11 @@ def render_dashboard(selected_page):
     comp_header_l, comp_header_r = st.columns([2, 1])
     with comp_header_l:
       st.markdown(
-          "<h2 style='margin-bottom:0.2rem;'>📊 Station Comparison</h2>",
+          "<div class='station-header'>"
+          "<span class='station-icon-badge badge-comp'><i class='bi"
+          " bi-sliders2-vertical'></i></span>"
+          "<h2 style='margin:0;'>Station Comparison</h2>"
+          "</div>",
           unsafe_allow_html=True,
       )
       st.caption(
@@ -1523,7 +1595,9 @@ def render_dashboard(selected_page):
         )
         st.markdown(
             "<div style='display:flex; justify-content:space-between;"
-            f" align-items:center;'><b>⚡ Tempest Station</b>{status_tag}</div>",
+            " align-items:center;'><b><i class='bi bi-broadcast'"
+            " style='color:#22d3ee; margin-right:6px;'></i>Tempest"
+            f" Station</b>{status_tag}</div>",
             unsafe_allow_html=True,
         )
         if m_tempest:
@@ -1548,7 +1622,9 @@ def render_dashboard(selected_page):
         )
         st.markdown(
             "<div style='display:flex; justify-content:space-between;"
-            f" align-items:center;'><b>🛫 KSQL METAR Station</b>{status_tag}</div>",
+            " align-items:center;'><b><i class='bi bi-radar'"
+            " style='color:#34d399; margin-right:6px;'></i>KSQL METAR"
+            f" Station</b>{status_tag}</div>",
             unsafe_allow_html=True,
         )
         if m_metar:

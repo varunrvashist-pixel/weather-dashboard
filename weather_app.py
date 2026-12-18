@@ -176,6 +176,18 @@ TEMPEST_SHEET_ID = "1krSreOTSO_JkXZy_aVzsMKtOgQNUombxadCT6JqUCjQ"
 DIY_SHEET_ID = "1YdRqfRsdRBIKEtmVNGujmUIpSGTWbYyVejcGfbVcQbI"
 METAR_SHEET_ID = "1ZMwL4PO-vWTFPPk829Z6NCm5853zbh_ykmMn6mhBZaQ"
 
+# ---------------- CALIBRATION CONFIG (v1, vs. Tempest) ----------------
+# Fit Nov 21 - Dec 7, 2026 (pressure from Nov 24), tested on Dec 8 - 18.
+# Raw sheet values are never changed; calibrated values go in *_cal columns.
+# Wind, wind direction and rain are NOT calibrated (not enough data yet).
+CALIBRATION_VERSION = "v1 final (fit Nov 21-Dec 7, tested Dec 8-18)"
+CALIBRATION_START = pd.Timestamp("2026-11-21 12:00:00")  # post-storm only
+TEMP_OFFSET_F = -0.36
+HUM_OFFSET_PCT = -3.11
+PRESS_OFFSET_HPA = -3.72
+CAL_TEST_PERIOD = (pd.Timestamp("2026-12-08 00:00:00"), pd.Timestamp("2026-12-18 23:59:59"))
+DIY_TAB_NAME = "Sheet1"  # raw data tab in the DIY spreadsheet
+
 
 # ---------------- MICROCLIMATE, DEW POINT & FOG HELPERS ----------------
 def clean_float(val):
@@ -236,9 +248,9 @@ def compute_diy_fog_index(df_diy, prox_span=120.0):
 
   diy_out = df_diy.copy()
 
-  temp_col = find_col(diy_out, ["Temperature", "Temp", "Temp (F)", "temp_f"])
+  temp_col = find_col(diy_out, ["Temperature_cal", "Temperature", "Temp", "Temp (F)", "temp_f"])
   hum_col = find_col(
-      diy_out, ["Humidity (%)", "Humidity", "Relative Humidity", "hum"]
+      diy_out, ["Humidity_cal", "Humidity (%)", "Humidity", "Relative Humidity", "hum"]
   )
 
   thermo_score = pd.Series(0.0, index=diy_out.index)
@@ -341,7 +353,7 @@ def detect_pacific_high_pressure(df_history):
     return {"status": "Neutral"}
 
   press_col = find_col(
-      df_history, ["Pressure", "Pressure (hPa)", "Barometric Pressure", "press"]
+      df_history, ["Pressure_cal", "Pressure", "Pressure (hPa)", "Barometric Pressure", "press"]
   )
   trend = 0.0
 
@@ -471,12 +483,47 @@ def clean_sensor_outliers(df):
 
 
 @st.cache_data(ttl=180)
-def load_sheet_data(sheet_id):
+def apply_tempest_calibration(df):
+  """Adds Temperature_cal, Humidity_cal, Pressure_cal and cal_applied.
+
+  Raw columns are left untouched. Rows before CALIBRATION_START keep their raw
+  values in the *_cal columns (cal_applied = False), because the humidity
+  sensor behaved differently before the Nov 18 storm.
+  """
+  if df.empty or "Timestamp" not in df.columns:
+    return df
+  out = df.copy()
+  post = out["Timestamp"] >= CALIBRATION_START
+  out["cal_applied"] = post
+
+  t_col = find_col(out, ["Temperature", "Temp", "Temp (F)", "temp_f"])
+  if t_col:
+    raw = pd.to_numeric(out[t_col], errors="coerce")
+    out["Temperature_cal"] = np.where(post, (raw + TEMP_OFFSET_F).round(1), raw)
+
+  h_col = find_col(out, ["Humidity (%)", "Humidity", "Relative Humidity", "hum"])
+  if h_col:
+    raw = pd.to_numeric(out[h_col], errors="coerce")
+    out["Humidity_cal"] = np.where(
+        post, (raw + HUM_OFFSET_PCT).clip(0.0, 100.0).round(1), raw
+    )
+
+  p_col = find_col(out, ["Pressure", "Pressure (hPa)", "Barometric Pressure", "press"])
+  if p_col:
+    raw = pd.to_numeric(out[p_col], errors="coerce")
+    out["Pressure_cal"] = np.where(post, (raw + PRESS_OFFSET_HPA).round(1), raw)
+
+  # Wind is intentionally not corrected.
+  return out
+
+
+def load_sheet_data(sheet_id, worksheet_name=None):
   if not sheet_id:
     return pd.DataFrame()
   try:
     gc = get_google_sheets_client()
-    sheet = gc.open_by_key(sheet_id).sheet1
+    book = gc.open_by_key(sheet_id)
+    sheet = book.worksheet(worksheet_name) if worksheet_name else book.sheet1
     records = sheet.get_all_records()
     if not records:
       return pd.DataFrame()
@@ -594,6 +641,7 @@ def extract_station_metrics(df):
     return clean_float(valid.iloc[-1])
 
   t_candidates = [
+      "Temperature_cal",
       "Temperature",
       "Temp",
       "Temp (F)",
@@ -603,6 +651,7 @@ def extract_station_metrics(df):
       "air_temperature",
   ]
   h_candidates = [
+      "Humidity_cal",
       "Humidity (%)",
       "Humidity",
       "Relative Humidity",
@@ -628,6 +677,7 @@ def extract_station_metrics(df):
       "Rain (in)",
   ]
   p_candidates = [
+      "Pressure_cal",
       "Pressure",
       "Pressure (hPa)",
       "Barometric Pressure",
@@ -678,8 +728,8 @@ def analog_forecast(df, hours_ahead=2):
   current = df_clean.iloc[-1]
   curr_time = current["Timestamp"]
 
-  t_col = find_col(df_clean, ["Temperature", "Temp", "Temp (F)", "temp_f"])
-  h_col = find_col(df_clean, ["Humidity (%)", "Humidity", "Relative Humidity"])
+  t_col = find_col(df_clean, ["Temperature_cal", "Temperature", "Temp", "Temp (F)", "temp_f"])
+  h_col = find_col(df_clean, ["Humidity_cal", "Humidity (%)", "Humidity", "Relative Humidity"])
   w_col = find_col(
       df_clean, ["Wind Speed (mph)", "Wind Speed", "Wind", "wind_mph"]
   )
@@ -888,8 +938,8 @@ def render_station_charts(
     day_x_range = [day_start, day_end]
     tick_format = "%-I:%M %p"
 
-  temp_col = find_col(plot_df, ["Temperature", "Temp", "Temp (F)", "temp_f"])
-  hum_col = find_col(plot_df, ["Humidity (%)", "Humidity", "Relative Humidity"])
+  temp_col = find_col(plot_df, ["Temperature_cal", "Temperature", "Temp", "Temp (F)", "temp_f"])
+  hum_col = find_col(plot_df, ["Humidity_cal", "Humidity (%)", "Humidity", "Relative Humidity"])
   wind_col = find_col(
       plot_df, ["Wind Speed (mph)", "Wind Speed", "Wind", "wind_mph"]
   )
@@ -897,7 +947,7 @@ def render_station_charts(
       plot_df, ["Daily Rain", "Rain", "Rainfall", "Precipitation"]
   )
   press_col = find_col(
-      plot_df, ["Pressure", "Pressure (hPa)", "Barometric Pressure"]
+      plot_df, ["Pressure_cal", "Pressure", "Pressure (hPa)", "Barometric Pressure"]
   )
   vis_col = find_col(plot_df, ["Visibility", "visib"])
   fog_col = find_col(plot_df, ["Fog Index", "Fog"])
@@ -1122,6 +1172,7 @@ def render_combined_chart(
     tick_format,
     day_x_range,
     y_range=None,
+    shade_range=None,
 ):
   """Plots a comparison chart ONLY when BOTH DIY BME280 and the selected station have valid data."""
   fig = go.Figure()
@@ -1129,6 +1180,8 @@ def render_combined_chart(
       "Tempest": "#06b6d4",
       "METAR (KSQL)": "#10b981",
       "DIY BME280": "#f97316",
+      "DIY BME280 (calibrated)": "#f97316",
+      "DIY BME280 (raw)": "#fbbf24",
   }
   valid_stations = 0
 
@@ -1171,7 +1224,11 @@ def render_combined_chart(
                 name=station_name,
                 customdata=custom_labels,
                 connectgaps=True,
-                line=dict(color=colors.get(station_name, "#ffffff"), width=2.5),
+                line=dict(
+                    color=colors.get(station_name, "#ffffff"),
+                    width=2.5,
+                    dash="dot" if "(raw)" in station_name else "solid",
+                ),
                 marker=dict(size=7, color=colors.get(station_name, "#ffffff")),
                 hovertemplate=hover_tmpl,
             )
@@ -1212,6 +1269,16 @@ def render_combined_chart(
     layout_args["xaxis_range"] = day_x_range
 
   fig.update_layout(**layout_args)
+
+  if shade_range:
+    fig.add_vrect(
+        x0=shade_range[0],
+        x1=shade_range[1],
+        fillcolor="rgba(148,163,184,0.12)",
+        line_width=0,
+        annotation_text="Calibration test period",
+        annotation_position="top left",
+    )
   return fig
 
 
@@ -1268,7 +1335,9 @@ def render_dashboard(selected_page):
     )
     st.caption("Real-Time Microclimate Monitoring & Fog Prediction via BME280")
 
-    df_diy = compute_diy_fog_index(load_sheet_data(DIY_SHEET_ID))
+    df_diy = compute_diy_fog_index(
+        apply_tempest_calibration(load_sheet_data(DIY_SHEET_ID, DIY_TAB_NAME))
+    )
 
     with st.container(key="card_diy_curr"):
       m_diy = extract_station_metrics(df_diy)
@@ -1587,7 +1656,7 @@ def render_dashboard(selected_page):
           key="comp_station_picker",
       )
 
-    df_diy = load_sheet_data(DIY_SHEET_ID)
+    df_diy = apply_tempest_calibration(load_sheet_data(DIY_SHEET_ID, DIY_TAB_NAME))
     df_tempest = add_daily_cumulative_rain(load_sheet_data(TEMPEST_SHEET_ID))
     df_metar = load_sheet_data(METAR_SHEET_ID)
 
@@ -1660,16 +1729,24 @@ def render_dashboard(selected_page):
     )
     duration_key = timeframe.lower()
 
+    # DIY shown twice: calibrated (all metrics) and raw (temperature, humidity,
+    # pressure only), so the effect of the calibration is visible.
+    raw_cols = ["Timestamp"] + [
+        c for c in ["Temperature", "Humidity (%)", "Pressure"] if c in df_diy_norm.columns
+    ]
+    df_diy_raw = df_diy_norm[raw_cols].copy() if not df_diy_norm.empty else df_diy_norm
+
     df_dict_all = {
         comp_station_choice: filter_by_duration(target_df, duration_key),
-        "DIY BME280": filter_by_duration(df_diy_norm, duration_key),
+        "DIY BME280 (calibrated)": filter_by_duration(df_diy_norm, duration_key),
+        "DIY BME280 (raw)": filter_by_duration(df_diy_raw, duration_key),
     }
 
     # Auto-zoom pressure y-axis to [min - 5, max + 5] hPa across both stations in the active window
     press_vals = []
     for st_df in df_dict_all.values():
       p_col = find_col(
-          st_df, ["Pressure", "Pressure (hPa)", "Barometric Pressure", "press"]
+          st_df, ["Pressure_cal", "Pressure", "Pressure (hPa)", "Barometric Pressure", "press"]
       )
       if p_col and not st_df.empty:
         nums = pd.to_numeric(
@@ -1706,6 +1783,7 @@ def render_dashboard(selected_page):
         {
             "key": "temp",
             "cols": [
+                "Temperature_cal",
                 "Temperature",
                 "Temp",
                 "Temp (F)",
@@ -1720,6 +1798,7 @@ def render_dashboard(selected_page):
         {
             "key": "hum",
             "cols": [
+                "Humidity_cal",
                 "Humidity (%)",
                 "Humidity",
                 "Relative Humidity",
@@ -1733,6 +1812,7 @@ def render_dashboard(selected_page):
         {
             "key": "press",
             "cols": [
+                "Pressure_cal",
                 "Pressure",
                 "Pressure (hPa)",
                 "Barometric Pressure",
@@ -1791,6 +1871,7 @@ def render_dashboard(selected_page):
           tick_format,
           day_x_range,
           y_range=metric["y_range"],
+          shade_range=CAL_TEST_PERIOD if metric["key"] in ("temp", "hum", "press") else None,
       )
       if fig is not None:
         st.plotly_chart(fig, use_container_width=True, config=chart_config)

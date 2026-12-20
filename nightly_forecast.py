@@ -96,6 +96,7 @@ def get_client():
         creds = Credentials.from_service_account_file("cloud_key.json", scopes=SCOPES)
     else:
         raise FileNotFoundError("Missing Google credentials.")
+    print("Using Google service account:", getattr(creds, "service_account_email", "unknown"))
     return gspread.authorize(creds)
 
 
@@ -287,6 +288,7 @@ def main(dry_run=False):
         row.update(summarize_station(read_station(gc, now), now))
     except Exception as e:
         notes.append(f"station read failed: {type(e).__name__}")
+        print("Station read problem:", type(e).__name__, e)
 
     try:
         row.update(read_model(slot, morning))

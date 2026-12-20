@@ -88,9 +88,16 @@ COLUMNS = [
 # ---------------- HELPERS ----------------
 def get_client():
     """Same key handling as logger.py: GitHub secret first, local file second."""
-    b64_key = os.getenv("GCP_KEY_BASE64")
+    b64_key = (os.getenv("GCP_KEY_BASE64") or "").strip()
     if b64_key:
-        info = json.loads(base64.b64decode(b64_key).decode("utf-8"))
+        if b64_key.startswith("{"):          # secret pasted as plain JSON
+            info = json.loads(b64_key)
+        else:                                # secret stored as base64
+            try:
+                info = json.loads(base64.b64decode(b64_key).decode("utf-8"))
+            except Exception:
+                raise ValueError("GCP_KEY_BASE64 is not valid base64 of the key file. "
+                                 "Re-create it with: base64 -i cloud_key.json | pbcopy")
         creds = Credentials.from_service_account_info(info, scopes=SCOPES)
     elif os.path.exists("cloud_key.json"):
         creds = Credentials.from_service_account_file("cloud_key.json", scopes=SCOPES)

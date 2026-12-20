@@ -316,6 +316,8 @@ def main(dry_run=False):
             print(f"{c:32s} {v}")
         if gc is None:
             print("\nNOT SAVED: no Google connection.")
+            if not dry_run:
+                sys.exit(1)   # make GitHub show a red X
         return
 
     book = gc.open_by_key(FORECAST_SHEET_ID)

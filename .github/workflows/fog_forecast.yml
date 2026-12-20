@@ -26,3 +26,9 @@ jobs:
         env:
           GCP_KEY_BASE64: ${{ secrets.GCP_KEY_BASE64 }}
         run: python nightly_forecast.py
+
+      - name: Save Open-Meteo Forecast
+        if: always()
+        env:
+          GCP_KEY_BASE64: ${{ secrets.GCP_KEY_BASE64 }}
+        run: python openmeteo_logger.py

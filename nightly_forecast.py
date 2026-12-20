@@ -82,7 +82,13 @@ COLUMNS = [
     # forecasts
     "station_rule", "model_rule", "combined_rule",
     "rules_version", "calibration_version", "notes",
+    # added Dec 20, 2026 (new inputs; kept at the end so older rows line up)
+    "hours_saturated_6h", "dewpoint_change_6h_f", "temp_drop_6h_f",
+    "wind_max_6h_mph", "press_change_24h_hpa",
 ]
+OUTPUT_COLUMNS = {"station_rule", "model_rule", "combined_rule",
+                  "rules_version", "calibration_version", "notes"}
+SATURATED_CAL_PCT = 96.5   # calibrated humidity when the sensor reads ~100%
 
 
 # ---------------- HELPERS ----------------
@@ -151,7 +157,7 @@ def target_morning(slot):
 def read_station(gc, now):
     ws = gc.open_by_key(DIY_SHEET_ID).worksheet(DIY_TAB_NAME)
     last_row = len(ws.col_values(1))          # rows with a timestamp
-    first_row = max(2, last_row - 240)        # ~4 hours of 1-minute rows
+    first_row = max(2, last_row - 1600)       # ~26 hours of 1-minute rows
     rows = ws.get(f"A{first_row}:G{last_row}",
                   value_render_option="UNFORMATTED_VALUE",
                   date_time_render_option="FORMATTED_STRING")
@@ -210,6 +216,25 @@ def summarize_station(df, now):
     last_hour = df[df["time"] > last - timedelta(hours=1)]
     out["wind_max_1h_mph"] = None if last_hour.empty else float(last_hour["wind"].max())
     out["wind_dir_deg"] = mean_direction(cur["wind_deg"]) if "wind_deg" in cur else None
+
+    # Longer-window inputs (added Dec 20)
+    six = df[df["time"] > last - timedelta(hours=6)]
+    if not six.empty:
+        out["hours_saturated_6h"] = float((six["hum_cal"] >= SATURATED_CAL_PCT).mean() * 6)
+        out["wind_max_6h_mph"] = float(six["wind"].max())
+    then6 = df[(df["time"] > last - timedelta(hours=6, minutes=AVG_MINUTES)) &
+               (df["time"] <= last - timedelta(hours=6))]
+    t6, h6 = m(then6, "temp_cal"), m(then6, "hum_cal")
+    dp6 = dew_point_f(t6, h6)
+    if dp is not None and dp6 is not None:
+        out["dewpoint_change_6h_f"] = dp - dp6
+    if t is not None and t6 is not None:
+        out["temp_drop_6h_f"] = t6 - t
+    then24 = df[(df["time"] > last - timedelta(hours=24, minutes=AVG_MINUTES)) &
+                (df["time"] <= last - timedelta(hours=24))]
+    p24 = m(then24, "press_cal")
+    if p is not None and p24 is not None:
+        out["press_change_24h_hpa"] = p - p24
     return out
 
 
@@ -305,7 +330,7 @@ def main(dry_run=False):
     if row.get("model_low_f") is not None and row.get("dewpoint_cal_f") is not None:
         row["model_low_minus_station_dew_f"] = row["model_low_f"] - row["dewpoint_cal_f"]
 
-    inputs = {k: row[k] for k in COLUMNS[:COLUMNS.index("station_rule")]}
+    inputs = {k: row[k] for k in COLUMNS if k not in OUTPUT_COLUMNS}
     row["station_rule"] = run_rule("station_rule", inputs)
     row["model_rule"] = run_rule("model_rule", inputs)
     row["combined_rule"] = run_rule("combined_rule", inputs)
@@ -334,8 +359,13 @@ def main(dry_run=False):
         ws = book.worksheet(FORECAST_TAB_NAME)
     except gspread.WorksheetNotFound:
         ws = book.add_worksheet(FORECAST_TAB_NAME, rows=2000, cols=len(COLUMNS))
-    if not ws.row_values(1):
+    header = ws.row_values(1)
+    if not header:
         ws.append_row(COLUMNS, value_input_option="RAW")
+    elif len(header) < len(COLUMNS):          # new columns were added: extend the header
+        if ws.col_count < len(COLUMNS):
+            ws.add_cols(len(COLUMNS) - ws.col_count)
+        ws.update(values=[COLUMNS], range_name="A1")
     ws.append_row(values, value_input_option="USER_ENTERED")
     print(f"Saved forecast for {row['target_morning']} issued {row['issue_slot']}: "
           f"station={row['station_rule']} model={row['model_rule']} combined={row['combined_rule']}")

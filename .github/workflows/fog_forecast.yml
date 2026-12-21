@@ -2,9 +2,22 @@ name: Fog Forecast
 
 on:
   schedule:
-    # 7, 9, 11 pm, 1, 3, 5 am Pacific Standard Time (UTC-8).
-    # From March 14, 2027 (daylight saving) change to: '0 2,4,6,8,10,12 * * *'
-    - cron: '0 3,5,7,9,11,13 * * *'
+    # Planned forecasts at 7, 9, 11 pm, 1, 3, 5 am Pacific Standard Time (UTC-8).
+    # Each runs at :13 past the hour, with a backup at :43 in case GitHub drops
+    # the first run (the backup does nothing if the forecast was already saved).
+    # From March 14, 2027 (daylight saving) subtract 1 from every hour below.
+    - cron: '13 3 * * *'
+    - cron: '43 3 * * *'
+    - cron: '13 5 * * *'
+    - cron: '43 5 * * *'
+    - cron: '13 7 * * *'
+    - cron: '43 7 * * *'
+    - cron: '13 9 * * *'
+    - cron: '43 9 * * *'
+    - cron: '13 11 * * *'
+    - cron: '43 11 * * *'
+    - cron: '13 13 * * *'
+    - cron: '43 13 * * *'
   workflow_dispatch:
 
 jobs:
@@ -25,10 +38,12 @@ jobs:
       - name: Save Fog Forecast
         env:
           GCP_KEY_BASE64: ${{ secrets.GCP_KEY_BASE64 }}
+          SCHEDULE: ${{ github.event.schedule }}
         run: python nightly_forecast.py
 
       - name: Save Open-Meteo Forecast
         if: always()
         env:
           GCP_KEY_BASE64: ${{ secrets.GCP_KEY_BASE64 }}
+          SCHEDULE: ${{ github.event.schedule }}
         run: python openmeteo_logger.py

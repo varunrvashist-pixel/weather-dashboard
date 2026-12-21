@@ -148,6 +148,29 @@ def issue_slot(now):
     return best
 
 
+def planned_slot(now):
+    """The planned issue time for this run, and whether it is a test.
+
+    GitHub passes the cron line that started the run in SCHEDULE (e.g. "13 9 * * *").
+    Its hour (UTC) tells us which forecast this is, even if GitHub starts it late.
+    Without SCHEDULE (manual run or a run on the Mac) we use the nearest planned
+    time, and mark the run as a test if it's more than an hour away from one.
+    """
+    cron = (os.getenv("SCHEDULE") or "").split()
+    if len(cron) >= 2 and cron[1].isdigit():
+        utc_now = now.astimezone(ZoneInfo("UTC"))
+        start = utc_now.replace(hour=int(cron[1]), minute=0, second=0, microsecond=0)
+        if start > utc_now:
+            start -= timedelta(days=1)
+        return start.astimezone(TZ), False
+    slot = issue_slot(now)
+    return slot, abs(now - slot) > timedelta(minutes=60)
+
+
+def slot_label(slot, test):
+    return ("TEST " if test else "") + slot.strftime("%Y-%m-%d %H:%M")
+
+
 def target_morning(slot):
     """Evening runs forecast tomorrow morning; after-midnight runs forecast this morning."""
     return (slot + timedelta(days=1)).date() if slot.hour >= 12 else slot.date()
@@ -296,12 +319,12 @@ def run_rule(name, inputs):
 # ---------------- MAIN ----------------
 def main(dry_run=False):
     now = datetime.now(TZ)
-    slot = issue_slot(now)
+    slot, test = planned_slot(now)
     morning = target_morning(slot)
     win_start = datetime(morning.year, morning.month, morning.day, WINDOW_START_HOUR, tzinfo=TZ)
 
     row = {c: None for c in COLUMNS}
-    row["issue_slot"] = slot.strftime("%Y-%m-%d %H:%M")
+    row["issue_slot"] = slot_label(slot, test)
     row["run_time"] = now.strftime("%Y-%m-%d %H:%M")
     row["target_morning"] = morning.isoformat()
     row["lead_hours"] = round((win_start - slot).total_seconds() / 3600, 1)
@@ -309,10 +332,23 @@ def main(dry_run=False):
     row["rules_version"] = getattr(fog_rules, "RULES_VERSION", "not set")
     notes = []
 
-    # A run far from a planned time (e.g. a manual test at 10 am) is not a real forecast.
-    if abs(now - slot) > timedelta(minutes=60):
-        row["issue_slot"] = "TEST " + row["issue_slot"]
+    if test:
         notes.append("TEST RUN at an unscheduled time - ignore when scoring")
+    late = (now - slot).total_seconds() / 60
+    if not test and late > 30:
+        notes.append(f"ran {late:.0f} min after the planned time")
+
+    # Skip if this planned forecast was already saved (backup run after a successful one).
+    book = ws = None
+    if not dry_run and not test:
+        try:
+            book = get_client().open_by_key(FORECAST_SHEET_ID)
+            ws = book.worksheet(FORECAST_TAB_NAME)
+            if row["issue_slot"] in ws.col_values(1):
+                print(f"Forecast for {row['issue_slot']} already saved; nothing to do.")
+                return
+        except gspread.WorksheetNotFound:
+            pass
 
     gc = None
     try:

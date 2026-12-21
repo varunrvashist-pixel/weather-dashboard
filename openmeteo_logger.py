@@ -27,7 +27,8 @@ import requests
 import gspread
 
 from nightly_forecast import (TZ, LATITUDE, LONGITUDE, WINDOW_START_HOUR,
-                              WINDOW_END_HOUR, get_client, issue_slot, target_morning)
+                              WINDOW_END_HOUR, get_client, planned_slot, slot_label,
+                              target_morning)
 
 OPENMETEO_SHEET_ID = os.getenv("OPENMETEO_SHEET_ID", "1Pm6Ojqvcy22UCX2fVQuc_zMgAR5xF78DPjOEFHkP0j4")
 TAB_NAME = "Hourly"
@@ -71,11 +72,23 @@ def num(v, digits=1):
 
 def main(dry_run=False):
     now = datetime.now(TZ)
-    slot = issue_slot(now)
+    slot, test = planned_slot(now)
     morning = target_morning(slot)
-    test = abs(now - slot) > timedelta(minutes=60)
-    slot_label = ("TEST " if test else "") + slot.strftime("%Y-%m-%d %H:%M")
-    note = "TEST RUN at an unscheduled time - ignore" if test else ""
+    label = slot_label(slot, test)
+    late = (now - slot).total_seconds() / 60
+    note = "TEST RUN at an unscheduled time - ignore" if test else (
+        f"ran {late:.0f} min after the planned time" if late > 30 else "")
+
+    ws = None
+    if not dry_run and not test:
+        book = get_client().open_by_key(OPENMETEO_SHEET_ID)
+        try:
+            ws = book.worksheet(TAB_NAME)
+            if label in ws.col_values(1):
+                print(f"Open-Meteo forecast for {label} already saved; nothing to do.")
+                return
+        except gspread.WorksheetNotFound:
+            ws = None
 
     df = fetch()
     end = datetime(morning.year, morning.month, morning.day, 23, tzinfo=TZ)
@@ -86,7 +99,7 @@ def main(dry_run=False):
         t = h["time"]
         code = h.get("weather_code")
         rows.append([
-            slot_label, now.strftime("%Y-%m-%d %H:%M"), morning.isoformat(),
+            label, now.strftime("%Y-%m-%d %H:%M"), morning.isoformat(),
             t.strftime("%Y-%m-%d %H:%M"),
             round((t - slot).total_seconds() / 3600, 1),
             "TRUE" if (t.date() == morning and WINDOW_START_HOUR <= t.hour <= WINDOW_END_HOUR) else "FALSE",
@@ -105,18 +118,19 @@ def main(dry_run=False):
         print(" | ".join(COLUMNS))
         for r in rows[:5]:
             print(" | ".join(str(v) for v in r))
-        print(f"... {len(rows)} rows would be saved (issue {slot_label}, target {morning}).")
+        print(f"... {len(rows)} rows would be saved (issue {label}, target {morning}).")
         return
 
-    ws_book = get_client().open_by_key(OPENMETEO_SHEET_ID)
-    try:
-        ws = ws_book.worksheet(TAB_NAME)
-    except gspread.WorksheetNotFound:
-        ws = ws_book.add_worksheet(TAB_NAME, rows=5000, cols=len(COLUMNS))
+    if ws is None:
+        book = get_client().open_by_key(OPENMETEO_SHEET_ID)
+        try:
+            ws = book.worksheet(TAB_NAME)
+        except gspread.WorksheetNotFound:
+            ws = book.add_worksheet(TAB_NAME, rows=5000, cols=len(COLUMNS))
     if not ws.row_values(1):
         ws.append_row(COLUMNS, value_input_option="RAW")
     ws.append_rows(rows, value_input_option="USER_ENTERED")
-    print(f"Saved {len(rows)} Open-Meteo forecast hours (issue {slot_label}, target {morning}).")
+    print(f"Saved {len(rows)} Open-Meteo forecast hours (issue {label}, target {morning}).")
 
 
 if __name__ == "__main__":

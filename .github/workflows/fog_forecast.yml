@@ -21,6 +21,13 @@ on:
   #     - cron: '43 11 * * *'
   #     - cron: '13 13 * * *'
   #     - cron: '43 13 * * *'
+  schedule:
+    - cron: '13 3 * * *'
+    - cron: '13 5 * * *'
+    - cron: '13 7 * * *'
+    - cron: '13 9 * * *'
+    - cron: '13 11 * * *'
+    - cron: '13 13 * * *'
   workflow_dispatch:
     inputs:
       schedule:

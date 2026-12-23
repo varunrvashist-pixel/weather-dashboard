@@ -1,11 +1,13 @@
 name: Fog Forecast
 
 on:
-  # GitHub's own timer is paused because it was running 7+ hours late.
-  # cron-job.org now starts this workflow and passes in the slot, for example "13 3 * * *".
-  # Slots are 7, 9, 11 pm and 1, 3, 5 am Pacific Standard Time (UTC-8):
-  #   13 3, 13 5, 13 7, 13 9, 13 11, 13 13 (UTC)
-  # From March 14, 2027 (daylight saving), subtract 1 from every hour in the cron-job.org jobs.
+  # GitHub's own timer is turned off because it was running 7+ hours late.
+  # cron-job.org (account set to Pacific time) starts this workflow at
+  # 7:13, 9:13, 11:13 pm and 1:13, 3:13, 5:13 am and passes in the slot
+  # as UTC cron text: 13 3, 13 5, 13 7, 13 9, 13 11, 13 13.
+  # From March 14, 2027 (daylight saving), subtract 1 from the hour in each
+  # cron-job.org job's request body (for example 13 3 becomes 13 2).
+  # Leave the run times on cron-job.org unchanged.
   #
   # To go back to GitHub's timer, add this under "on:" again:
   #   schedule:
@@ -21,13 +23,6 @@ on:
   #     - cron: '43 11 * * *'
   #     - cron: '13 13 * * *'
   #     - cron: '43 13 * * *'
-  schedule:
-    - cron: '13 3 * * *'
-    - cron: '13 5 * * *'
-    - cron: '13 7 * * *'
-    - cron: '13 9 * * *'
-    - cron: '13 11 * * *'
-    - cron: '13 13 * * *'
   workflow_dispatch:
     inputs:
       schedule:

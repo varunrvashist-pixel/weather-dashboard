@@ -41,9 +41,10 @@ DIY_TAB_NAME = "Sheet1"
 FORECAST_SHEET_ID = os.getenv("FORECAST_SHEET_ID", "19f222ZvmDBxFAF1RHO5F5VZN3VrRojjbjY8wJlbFK30")
 FORECAST_TAB_NAME = "Forecasts"
 
-# Station location for the weather model (approximate is fine; edit to your spot)
-LATITUDE = 37.520
-LONGITUDE = -122.276
+# Station location for the weather model (rounded to 2 decimals; exact values in the notebook)
+LATITUDE = 37.51
+LONGITUDE = -122.32
+ELEVATION_M = 177
 
 # Calibration v1 (must match weather_app.py)
 CALIBRATION_VERSION = "v1 final (fit Nov 21-Dec 7, tested Dec 8-18)"

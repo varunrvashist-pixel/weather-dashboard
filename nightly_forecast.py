@@ -267,6 +267,7 @@ def read_model(slot, morning):
     url = "https://api.open-meteo.com/v1/forecast"
     params = {
         "latitude": LATITUDE, "longitude": LONGITUDE,
+        "elevation": ELEVATION_M,
         "hourly": ",".join([
             "temperature_2m", "dew_point_2m", "wind_speed_10m",
             "wind_direction_10m", "cloud_cover_low", "visibility",

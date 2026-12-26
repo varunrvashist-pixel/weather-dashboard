@@ -26,7 +26,7 @@ import pandas as pd
 import requests
 import gspread
 
-from nightly_forecast import (TZ, LATITUDE, LONGITUDE, WINDOW_START_HOUR,
+from nightly_forecast import (TZ, LATITUDE, LONGITUDE, ELEVATION_M, WINDOW_START_HOUR,
                               WINDOW_END_HOUR, get_client, planned_slot, slot_label,
                               target_morning)
 
@@ -52,6 +52,7 @@ COLUMNS = [
 def fetch():
     params = {
         "latitude": LATITUDE, "longitude": LONGITUDE,
+        "elevation": ELEVATION_M,
         "hourly": ",".join(HOURLY_VARS),
         "temperature_unit": "fahrenheit",
         "wind_speed_unit": "mph",
